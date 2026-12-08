@@ -1,0 +1,11 @@
+{
+  "name": "robot_core",
+  "version": "0.1.0",
+  "description": "Hardware-independent core of the interactive desk robot (behavior, face, sensing algorithms).",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src"
+  }
+}

@@ -1,0 +1,13 @@
+# Desk Robot — 16 MB flash with room for the voice models (update 24).
+# nvs stays where it always was: the robot's memory (affection, days...) survives the switch.
+# Update 45: two app slots for updates over Wi-Fi (the new firmware is written into the other
+# slot, then it starts from there). The speech models moved behind them: the first upload with
+# this table must go over the cable (it writes the table and the models); every later one can
+# go over Wi-Fi.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xe000,   0x2000,
+app0,     app,  ota_0,   0x10000,  0x600000,
+app1,     app,  ota_1,   0x610000, 0x600000,
+model,    data, spiffs,  0xC10000, 0x3E0000,
+coredump, data, coredump,0xFF0000, 0x10000,

@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>پرف‌بورد دوطبقه — Desk Companion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #11151a; --panel: rgba(22, 27, 34, 0.94); --line: #2c343f; --text: #e8edf2; --dim: #8b97a5;
+    --accent: #f2b33d; --a: #4fb0ff; --b: #ff7a59;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: Vazirmatn, system-ui, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .bar { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 6px; align-items: center;
+    padding: 8px 10px; background: linear-gradient(var(--bg), rgba(17,21,26,0)); z-index: 5; flex-wrap: wrap; }
+  .bar h1 { font-size: 15px; margin: 0 4px 0 auto; font-weight: 800; white-space: nowrap; }
+  button, .chip { font: inherit; font-size: 13px; color: var(--text); background: #1c232c; border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 11px; cursor: pointer; white-space: nowrap; }
+  button.on { background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 600; }
+  button.sa.on { background: var(--a); border-color: var(--a); color: #00121f; }
+  button.sb.on { background: var(--b); border-color: var(--b); color: #200500; }
+  .layers { position: fixed; top: 50px; left: 8px; display: flex; gap: 5px; z-index: 5; flex-wrap: wrap; direction: rtl; }
+  .layers button { font-size: 12px; padding: 4px 9px; border-radius: 8px; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
+    border-radius: 16px 16px 0 0; z-index: 6; padding: 10px 14px 14px; max-height: 46vh; display: flex; flex-direction: column;
+    backdrop-filter: blur(6px); }
+  .sheet .row { display: flex; gap: 8px; align-items: center; }
+  .sheet .phase { font-size: 12px; color: var(--accent); }
+  .sheet .count { font-size: 12px; color: var(--dim); margin-right: auto; direction: ltr; }
+  .sheet h2 { font-size: 16px; margin: 6px 0 4px; }
+  .sheet .text { font-size: 14px; line-height: 1.9; overflow-y: auto; }
+  .sheet .text b { color: var(--accent); }
+  .holes { direction: ltr; unicode-bidi: isolate; display: inline-block; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .nav { display: flex; gap: 8px; margin-top: 10px; }
+  .nav button { flex: 1; padding: 10px; font-size: 15px; }
+  .info { position: fixed; top: 88px; right: 8px; max-width: 260px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 9px 11px; font-size: 13px; line-height: 1.8; z-index: 5; display: none; }
+  .info .net { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 5px; vertical-align: middle; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 20; display: none; align-items: flex-end; justify-content: center; }
+  .modal .card { background: #161b22; border: 1px solid var(--line); border-radius: 16px 16px 0 0; width: 100%; max-width: 760px;
+    max-height: 86vh; overflow-y: auto; padding: 16px 18px 24px; font-size: 14px; line-height: 1.9; }
+  .modal h3 { margin: 14px 0 4px; font-size: 15px; color: var(--accent); }
+  .modal table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .modal td, .modal th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: right; vertical-align: top; }
+  .modal .ltr { direction: ltr; unicode-bidi: embed; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+  .legend span i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 4px; vertical-align: middle; }
+  .toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: #000c; padding: 6px 12px;
+    border-radius: 10px; font-size: 13px; z-index: 30; display: none; }
+  .err { color: #ff6b6b; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar">
+  <h1>پرف‌بورد دوطبقه</h1>
+  <button id="vA" class="sa">رو A</button>
+  <button id="vB" class="sb">رو B</button>
+  <button id="v3" class="on">سه‌بعدی</button>
+  <button id="bInfo">ⓘ</button>
+</div>
+<div class="layers">
+  <button id="lEsp" class="on">ESP</button>
+  <button id="lUp" class="on">طبقه‌ی بالا</button>
+  <button id="lMod" class="on">ماژول‌ها</button>
+  <button id="lLbl" class="on">برچسب</button>
+  <button id="lAll">همه‌ی مراحل</button>
+</div>
+<div class="info" id="info"></div>
+<div class="toast" id="toast"></div>
+<div class="sheet" id="sheet">
+  <div class="row"><span class="phase" id="sPhase"></span><span class="count" id="sCount"></span></div>
+  <h2 id="sTitle"></h2>
+  <div class="text" id="sText"></div>
+  <div class="nav"><button id="prev">→ قبلی</button><button id="list">فهرست</button><button id="next">بعدی ←</button></div>
+</div>
+<div class="modal" id="mInfo"><div class="card" id="infoCard"></div></div>
+<div class="modal" id="mList"><div class="card" id="listCard"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const D = /*DATA*/null;
+const INFO_HTML = /*INFO*/"";
+const P = D.pitch, T = 1.6, W = D.W, H = D.H;
+const X = x => (x - (W - 1) / 2) * P;
+const Z = y => (y - (H - 1) / 2) * P;
+const UPB = D.upper, GAPZ = UPB.gap;
+const LV = l => l ? GAPZ + T : 0;            // centre height of each board
+const SY = (side, z, l) => LV(l || 0) + (side === 'A' ? T / 2 + z : -T / 2 - z);
+const LVNAME = ['طبقه‌ی پایین', 'طبقه‌ی بالا'];
+const COLS = D.cols;
+const hname = (x, y) => COLS[x] + (y + 1);
+const netColor = n => D.colors[n] || '#9aa4ae';
+
+// ------------------------------------------------------------------ scene --
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x11151a);
+const camera = new THREE.PerspectiveCamera(40, 1, 1, 2000);
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(60, 120, 80); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.75); dl2.position.set(-60, -120, -40); scene.add(dl2);
+
+const root = new THREE.Group(); scene.add(root);
+const objs = [];   // {mesh, kind, ref, net, step, conn, role, side}
+function reg(mesh, meta) { mesh.userData = meta; objs.push(Object.assign({ mesh }, meta)); root.add(mesh); return mesh; }
+function mat(color, extra) {
+  return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.6, metalness: 0.1, transparent: true, opacity: 1 }, extra || {}));
+}
+
+// boards: lower (whole grid) and upper (UPB) — each in its own group
+const lvlGroup = [new THREE.Group(), new THREE.Group()]; root.add(lvlGroup[0]); root.add(lvlGroup[1]);
+const BOARDS = [{ x0: 0, y0: 0, W, H }, { x0: UPB.x0, y0: UPB.y0, W: UPB.W, H: UPB.H }];
+const bw = W * P + 1.2, bh = H * P + 1.2;
+BOARDS.forEach((bd, l) => {
+  const cx = X(bd.x0 + (bd.W - 1) / 2), cz = Z(bd.y0 + (bd.H - 1) / 2);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(bd.W * P + 4.6, T, bd.H * P + 4.6), mat(0x2f7d4a, { roughness: .8 }));
+  m.position.set(cx, LV(l), cz);
+  m.userData = { kind: 'board', lvl: l }; objs.push({ mesh: m, kind: 'board', lvl: l }); lvlGroup[l].add(m);
+  const g = new THREE.CylinderGeometry(0.85, 0.85, 0.06, 18);
+  const hole = new THREE.CylinderGeometry(0.45, 0.45, 0.08, 12);
+  const m1 = new THREE.MeshStandardMaterial({ color: 0xc8924a, metalness: .6, roughness: .35 });
+  const m2 = new THREE.MeshStandardMaterial({ color: 0x0b0f0c });
+  const n = bd.W * bd.H * 2;
+  const im = new THREE.InstancedMesh(g, m1, n), ih = new THREE.InstancedMesh(hole, m2, n);
+  const o = new THREE.Object3D(); let k = 0;
+  for (let x = 0; x < bd.W; x++) for (let y = 0; y < bd.H; y++) for (const s of ['A', 'B']) {
+    o.position.set(X(bd.x0 + x), LV(l) + (s === 'A' ? T / 2 + .03 : -T / 2 - .03), Z(bd.y0 + y)); o.updateMatrix();
+    im.setMatrixAt(k, o.matrix); o.position.y += s === 'A' ? .02 : -.02; o.updateMatrix(); ih.setMatrixAt(k, o.matrix); k++;
+  }
+  lvlGroup[l].add(im); lvlGroup[l].add(ih);
+});
+// text textures
+function textTex(txt, opt) {
+  opt = opt || {};
+  const fs = opt.fs || 48, pad = 10;
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  ctx.font = `${opt.bold ? 800 : 600} ${fs}px Vazirmatn, sans-serif`;
+  const w = Math.ceil(ctx.measureText(txt).width) + pad * 2, h = fs + pad * 2;
+  c.width = w; c.height = h;
+  ctx.font = `${opt.bold ? 800 : 600} ${fs}px Vazirmatn, sans-serif`;
+  if (opt.bg) { ctx.fillStyle = opt.bg; roundRect(ctx, 0, 0, w, h, 12); ctx.fill(); }
+  ctx.fillStyle = opt.color || '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.fillText(txt, w / 2, h / 2 + 2);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  return { t, aspect: w / h };
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function flatLabel(txt, x, z, side, size, opt, l) {
+  const { t, aspect } = textTex(txt, opt);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size * aspect, size),
+    new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.rotation.x = side === 'A' ? -Math.PI / 2 : Math.PI / 2;
+  if (side === 'B') m.rotation.z = Math.PI; // reads right when the board is flipped left-right
+  if (side === 'B') m.rotation.y = 0;
+  m.position.set(x, LV(l || 0) + (side === 'A' ? T / 2 + .12 : -T / 2 - .12), z);
+  return m;
+}
+function sprite(txt, opt, size) {
+  const { t, aspect } = textTex(txt, opt);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, transparent: true }));
+  s.scale.set(size * aspect, size, 1); s.renderOrder = 10;
+  return s;
+}
+// grid labels on both faces of both boards (each board has its own A1)
+BOARDS.forEach((bd, l) => {
+  const sz = l ? 1.2 : 1.5;
+  for (const s of ['A', 'B']) {
+    for (let x = 0; x < bd.W; x++) {
+      lvlGroup[l].add(flatLabel(COLS[x], X(bd.x0 + x), Z(bd.y0 - 1) + .55, s, sz, { color: '#cfe8d6' }, l));
+      lvlGroup[l].add(flatLabel(COLS[x], X(bd.x0 + x), Z(bd.y0 + bd.H) - .55, s, sz, { color: '#cfe8d6' }, l));
+    }
+    for (let y = 0; y < bd.H; y++) {
+      lvlGroup[l].add(flatLabel(String(y + 1), X(bd.x0 - 1) + .45, Z(bd.y0 + y), s, sz * .87, { color: '#cfe8d6' }, l));
+      lvlGroup[l].add(flatLabel(String(y + 1), X(bd.x0 + bd.W) - .45, Z(bd.y0 + y), s, sz * .87, { color: '#cfe8d6' }, l));
+    }
+    if (!l) lvlGroup[l].add(flatLabel(s === 'A' ? 'A رو' : 'B رو', X(-1.2), Z(-1.9), s, 2.2, { color: s === 'A' ? '#4fb0ff' : '#ff7a59', bold: true }, l));
+  }
+});
+
+// ------------------------------------------------------------------ parts --
+const partStep = {}, moduleStep = {}, connStep = {};
+D.steps.forEach((s, i) => {
+  (s.refs || []).forEach(r => { if (!(r in partStep)) partStep[r] = i; });
+  (s.modules || []).forEach(r => { if (!(r in moduleStep)) moduleStep[r] = i; });
+  (s.conns || []).forEach(c => { connStep[c] = i; });
+});
+const labelGroup = new THREE.Group(); root.add(labelGroup);
+
+function bodyMesh(p, b) {
+  const w = (b.x1 - b.x0) * P, d = (b.y1 - b.y0) * P, h = b.z1 - b.z0;
+  const cx = X((b.x0 + b.x1) / 2), cz = Z((b.y0 + b.y1) / 2);
+  const cy = SY(p.side, (b.z0 + b.z1) / 2, p.lvl);
+  let g, col = b.color;
+  if (b.shape === 'cylx') { g = new THREE.CylinderGeometry(d / 2, d / 2, w, 20); g.rotateZ(Math.PI / 2); }
+  else if (b.shape === 'cyly') { g = new THREE.CylinderGeometry(w / 2, w / 2, d, 20); g.rotateX(Math.PI / 2); }
+  else if (b.shape === 'cylz') { g = new THREE.CylinderGeometry(Math.min(w, d) / 2, Math.min(w, d) / 2, h, 28); }
+  else if (b.shape === 'to92') {
+    g = new THREE.CylinderGeometry(Math.max(w, d) / 2, Math.max(w, d) / 2, h, 24, 1, false, 0, Math.PI);
+    if (w > d) g.scale(1, 1, d / (w / 2) / 2 * 2);
+  }
+  else g = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(g, mat(col, b.shape === 'to220f' ? { metalness: .2 } : {}));
+  m.position.set(cx, cy, cz);
+  return m;
+}
+
+const partObjs = {};
+D.parts.forEach(p => {
+  partObjs[p.ref] = [];
+  p.bodies.forEach(b => {
+    if (b.label && b.label.startsWith('(')) return;
+    const role = (/socket|spacer/.test(b.label) || !['esp', 'ads', 'bmi'].includes(p.kind)) ? 'base' : 'module';
+    const m = bodyMesh(p, b);
+    reg(m, { kind: 'body', ref: p.ref, role, side: p.side, part: p, lvl: p.lvl });
+    partObjs[p.ref].push(m);
+    if (b.shape === 'to220f') { // metal tab at the far end
+      const L = b.dir < 2 ? (b.y1 - b.y0) : (b.x1 - b.x0);
+      const tab = 6.5 / P;
+      let bb = Object.assign({}, b, { z0: Math.max(0, b.z0 - .1), z1: b.z0 + 1.3, color: '#b9c0c8', shape: 'box' });
+      if (b.dir === 0) bb.y0 = b.y1 - tab; else if (b.dir === 1) bb.y1 = b.y0 + tab;
+      else if (b.dir === 2) bb.x0 = b.x1 - tab; else bb.x1 = b.x0 + tab;
+      const t = bodyMesh(p, bb); reg(t, { kind: 'body', ref: p.ref, role, side: p.side, part: p, lvl: p.lvl }); partObjs[p.ref].push(t);
+    }
+    if (b.shape === 'cam') {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 1.2, 24), mat(0x2a3440, { metalness: .5, roughness: .2 }));
+      lens.position.set(X((b.x0 + b.x1) / 2), SY(p.side, b.z1 + .6, p.lvl), Z((b.y0 + b.y1) / 2));
+      reg(lens, { kind: 'body', ref: p.ref, role: 'module', side: p.side, part: p, lvl: p.lvl }); partObjs[p.ref].push(lens);
+    }
+  });
+  // pins: lead through the board + solder blob on the solder side
+  p.pins.forEach(pn => {
+    if (p.kind === 'pad') return;
+    const solder = p.side === 'A' ? 'B' : 'A';
+    let len = T + 1.6, mid = LV(p.lvl) + (p.side === 'A' ? .4 : -.4);
+    if (p.kind === 'linkm') { len = T + 2.6 + 7.4; mid = LV(p.lvl) + (T / 2 + 2.6 - T / 2 - 7.4) / 2; }
+    const lead = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, len, 8), mat(0xd9c27a, { metalness: .7, roughness: .3 }));
+    lead.position.set(X(pn.x), mid, Z(pn.y));
+    reg(lead, { kind: 'pin', ref: p.ref, net: pn.net, pin: pn, part: p, role: 'base', side: p.side, lvl: p.lvl });
+    const blob = new THREE.Mesh(new THREE.SphereGeometry(.75, 14, 8), mat(0xd7dce2, { metalness: .8, roughness: .25 }));
+    blob.scale.set(1, .55, 1);
+    blob.position.set(X(pn.x), SY(solder, .15, p.lvl), Z(pn.y));
+    reg(blob, { kind: 'pin', ref: p.ref, net: pn.net, pin: pn, part: p, role: 'base', side: p.side, lvl: p.lvl });
+    partObjs[p.ref].push(lead, blob);
+  });
+  // ref label
+  if (p.kind !== 'pad') {
+    const top = Math.max(...p.bodies.filter(b => !(b.label || '').startsWith('(')).map(b => b.z1));
+    const bx = p.bodies[0];
+    const xs = p.pins.map(q => q.x), ys = p.pins.map(q => q.y);
+    let cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    if (['esp', 'ads', 'bmi'].includes(p.kind)) { const mb = p.bodies.find(b => b.top === true) || bx; cx = (mb.x0 + mb.x1) / 2; cy = (mb.y0 + mb.y1) / 2; }
+    const name = p.kind === 'esp' ? 'ESP32-S3-CAM' : p.kind === 'link' ? 'سوکت رابط' : p.kind === 'linkm' ? 'نری رابط' : (p.ref + (p.value ? ' ' + p.value : ''));
+    const s = sprite(name, { bg: '#000a', fs: 40 }, 1.8);
+    s.position.set(X(cx), SY(p.side, top + 1.6, p.lvl), Z(cy));
+    s.userData = { ref: p.ref, side: p.side, lvl: p.lvl, needModule: p.kind === 'esp' };
+    labelGroup.add(s);
+  }
+});
+
+// pads: a short wire leaving the board + a label
+const padLabels = new THREE.Group(); root.add(padLabels);
+D.parts.filter(p => p.kind === 'pad').forEach(p => {
+  const pn = p.pins[0];
+  const col = netColor(pn.net);
+  // outward direction
+  let dx = 0, dz = 0;
+  if (pn.x === 0) dx = -1; else if (pn.x === W - 1) dx = 1; else if (pn.y === 0) dz = -1; else dz = 1;
+  const side = 'B';
+  const a = new THREE.Vector3(X(pn.x), SY(side, .2), Z(pn.y));
+  const m1 = new THREE.Vector3(X(pn.x), SY(side, 2.2), Z(pn.y));
+  const L = dz ? 6 + (pn.x % 2) * 6 : 7;
+  const e = new THREE.Vector3(X(pn.x) + dx * L, SY(side, 2.6), Z(pn.y) + dz * L);
+  const curve = new THREE.CatmullRomCurve3([a, m1, e]);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, .42, 6), mat(col));
+  reg(tube, { kind: 'padwire', ref: p.ref, net: pn.net, part: p, role: 'base', side: 'B', lvl: 0 });
+  const blob = new THREE.Mesh(new THREE.SphereGeometry(.75, 12, 8), mat(0xd7dce2, { metalness: .8, roughness: .25 }));
+  blob.scale.set(1, .55, 1); blob.position.set(X(pn.x), SY('B', .15), Z(pn.y));
+  reg(blob, { kind: 'pin', ref: p.ref, net: pn.net, pin: pn, part: p, role: 'base', side: 'B', lvl: 0 });
+  const s = sprite(p.title, { bg: col + 'dd', fs: 34 }, 1.25);
+  s.position.set(X(pn.x) + dx * 9.5, SY(side, 3), Z(pn.y) + dz * (L + 1.6));
+  if (dx) s.position.x += dx * s.scale.x / 2 - dx * 1.5;
+  s.userData = { ref: p.ref, side: 'B', lvl: 0 };
+  padLabels.add(s);
+});
+
+// connections
+D.conns.forEach((c, i) => {
+  const col = netColor(c.net);
+  if (c.kind === 'wire') {
+    const [a, b] = c.path;
+    const pa = new THREE.Vector3(X(a[0]), SY(c.side, .3, c.lvl), Z(a[1]));
+    const pb = new THREE.Vector3(X(b[0]), SY(c.side, .3, c.lvl), Z(b[1]));
+    const len = pa.distanceTo(pb);
+    const lift = Math.min(1.4 + len * .08, 3.2) + (i % 3) * .35;
+    const m = pa.clone().lerp(pb, .5); m.y = SY(c.side, lift, c.lvl);
+    const q1 = pa.clone().lerp(pb, .18); q1.y = SY(c.side, lift * .8, c.lvl);
+    const q2 = pa.clone().lerp(pb, .82); q2.y = SY(c.side, lift * .8, c.lvl);
+    const curve = new THREE.CatmullRomCurve3([pa, q1, m, q2, pb]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, .36, 8), mat(col, { roughness: .5 }));
+    reg(tube, { kind: 'conn', net: c.net, conn: i, side: c.side, role: 'base', lvl: c.lvl });
+  } else {
+    const pts = c.path.map(h => new THREE.Vector3(X(h[0]), SY(c.side, .22, c.lvl), Z(h[1])));
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = pts[k], b = pts[k + 1];
+      const len = a.distanceTo(b);
+      const g = new THREE.CylinderGeometry(.5, .5, len, 10); g.rotateZ(Math.PI / 2);
+      const m = new THREE.Mesh(g, mat(col, { metalness: .55, roughness: .3 }));
+      m.position.copy(a.clone().lerp(b, .5));
+      if (Math.abs(a.z - b.z) > .01) m.rotation.y = Math.PI / 2;
+      m.scale.y = .55;
+      reg(m, { kind: 'conn', net: c.net, conn: i, side: c.side, role: 'base', lvl: c.lvl });
+    }
+    pts.forEach(pt => {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.72, 12, 8), mat(col, { metalness: .55, roughness: .3 }));
+      s.scale.set(1, .5, 1); s.position.copy(pt);
+      reg(s, { kind: 'conn', net: c.net, conn: i, side: c.side, role: 'base', lvl: c.lvl });
+    });
+  }
+});
+
+// ---------------------------------------------------------------- camera --
+const target = new THREE.Vector3(0, 0, 0);
+let sph = { r: 120, th: -0.6, ph: 0.95 };   // th around Y, ph from +Y
+let upZ = false;
+function placeCam() {
+  const r = sph.r;
+  if (upZ) {
+    camera.position.set(target.x, target.y + (sph.ph < Math.PI / 2 ? r : -r), target.z + 0.0001);
+    camera.up.set(0, 0, -1);
+  } else {
+    camera.position.set(target.x + r * Math.sin(sph.ph) * Math.sin(sph.th), target.y + r * Math.cos(sph.ph),
+      target.z + r * Math.sin(sph.ph) * Math.cos(sph.th));
+    camera.up.set(0, 1, 0);
+  }
+  camera.lookAt(target);
+}
+function fitTop() {
+  const aspect = camera.aspect, vfov = camera.fov * Math.PI / 180;
+  const needH = (bh + 30) / 2 / Math.tan(vfov / 2);
+  const needW = (bw + 34) / 2 / Math.tan(vfov / 2) / aspect;
+  return Math.max(needH, needW) * 1.02;
+}
+let view = '3';
+function setView(v) {
+  view = v;
+  ['vA', 'vB', 'v3'].forEach(id => document.getElementById(id).classList.toggle('on', id === 'v' + v));
+  target.set(0, 0, 0);
+  if (soloU()) target.set(X(UPB.x0 + (UPB.W - 1) / 2), LV(1), Z(UPB.y0 + (UPB.H - 1) / 2));
+  const sheetH = document.getElementById('sheet').offsetHeight / innerHeight;
+  const k = soloU() ? 0.6 : 1;
+  if (v === 'A') { upZ = true; sph.ph = 0.0; sph.r = fitTop() * k; target.z += sheetH * 34 * k; }
+  else if (v === 'B') { upZ = true; sph.ph = Math.PI; sph.r = fitTop() * k; target.z += sheetH * 34 * k; }
+  else if (soloU()) { upZ = false; sph = { r: 115, th: -0.3, ph: 0.85 }; target.y -= 3; target.z += 8; }
+  else { upZ = false; sph = { r: 150, th: -0.3, ph: 0.85 }; target.set(-4, 2, 14); }
+  placeCam();
+}
+// pointer controls
+const ptrs = new Map(); let lastPinch = null, moved = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; });
+canvas.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const p = ptrs.get(e.pointerId); const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  moved += Math.abs(dx) + Math.abs(dy);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) {
+    if (upZ) { // leave the flat view on a drag
+      upZ = false; const fromB = view === 'B';
+      sph = { r: sph.r, th: 0, ph: fromB ? Math.PI - 0.02 : 0.02 };
+      view = '3'; ['vA', 'vB', 'v3'].forEach(id => document.getElementById(id).classList.toggle('on', id === 'v3'));
+    }
+    sph.th -= dx * 0.008; sph.ph = Math.min(Math.PI - 0.02, Math.max(0.02, sph.ph - dy * 0.008));
+    placeCam();
+  } else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (lastPinch) {
+      sph.r = Math.min(400, Math.max(25, sph.r * lastPinch.d / d));
+      const mx = (a.x + b.x) / 2 - lastPinch.mx, my = (a.y + b.y) / 2 - lastPinch.my;
+      pan(mx / 2, my / 2);
+      placeCam();
+    }
+    lastPinch = { d, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  }
+});
+function pan(dx, dy) {
+  const k = sph.r / innerHeight * 0.8;
+  const right = new THREE.Vector3(), up = new THREE.Vector3();
+  camera.matrix.extractBasis(right, up, new THREE.Vector3());
+  target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+}
+function endPtr(e) {
+  const tapped = ptrs.size === 1 && moved < 8;
+  ptrs.delete(e.pointerId); if (ptrs.size < 2) lastPinch = null;
+  if (tapped) pick(e.clientX, e.clientY);
+}
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); lastPinch = null; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); sph.r = Math.min(400, Math.max(25, sph.r * (1 + e.deltaY * 0.001))); placeCam(); }, { passive: false });
+
+// ------------------------------------------------------------- state / ui --
+let stepIdx = 0, showAll = false, selNet = null;
+const layer = { esp: true, mod: true, lbl: true, up: true };
+const firstUp = D.steps.findIndex(s => s.assemble);
+const soloU = () => !showAll && D.steps[stepIdx].solo === 'U';
+const lvlShown = l => l === 0 ? !soloU() : (layer.up && (showAll || soloU() || stepIdx >= firstUp));
+
+function visibleAt(o) {
+  if (!lvlShown(o.lvl || 0)) return false;
+  if (o.kind === 'board') return true;
+  if (o.ref === 'U1' && o.role === 'module' && !layer.esp) return false;
+  if (o.role === 'module' && !layer.mod && o.ref !== 'U1') return false;
+  if (showAll) return true;
+  if (o.kind === 'conn') return connStep[o.conn] <= stepIdx;
+  if (o.role === 'module') return (moduleStep[o.ref] ?? 999) <= stepIdx;
+  return (partStep[o.ref] ?? 999) <= stepIdx;
+}
+function refresh() {
+  const st = D.steps[stepIdx];
+  const hiRefs = new Set(showAll ? [] : (st.refs || []).concat(st.modules || []));
+  const hiConns = new Set(showAll ? [] : st.conns || []);
+  const anyHi = selNet !== null || hiRefs.size || hiConns.size;
+  lvlGroup[0].visible = lvlShown(0); lvlGroup[1].visible = lvlShown(1);
+  objs.forEach(o => { if (o.kind === 'board') o.mesh.visible = lvlShown(o.lvl); });
+  objs.forEach(o => {
+    if (!o.mesh.material || o.kind === 'board') return;
+    o.mesh.visible = visibleAt(o);
+    let hi;
+    if (selNet !== null) hi = o.net === selNet;
+    else hi = (o.ref && hiRefs.has(o.ref)) || (o.kind === 'conn' && hiConns.has(o.conn));
+    const m = o.mesh.material;
+    m.opacity = !anyHi || hi ? 1 : 0.22;
+    m.depthWrite = m.opacity > 0.5;
+    m.emissive && m.emissive.set(hi && anyHi ? 0x553300 : 0x000000);
+  });
+  labelGroup.visible = padLabels.visible = layer.lbl;
+  labelGroup.children.forEach(s => {
+    const on = objs.find(o => o.ref === s.userData.ref && o.mesh.visible && (o.lvl || 0) === (s.userData.lvl || 0) && (!s.userData.needModule || o.role === 'module'));
+    s.visible = !!on && (!anyHi || hiRefs.has(s.userData.ref) || (selNet === null && false));
+    if (!anyHi) s.visible = !!on;
+  });
+  padLabels.children.forEach(s => {
+    const o = objs.find(q => q.ref === s.userData.ref && q.kind === 'padwire');
+    s.visible = o.mesh.visible && (!anyHi || hiRefs.has(s.userData.ref) || (selNet !== null && o.net === selNet));
+    s.material.opacity = 1;
+  });
+  // sheet
+  document.getElementById('sPhase').textContent = showAll ? 'نمای کامل' : st.phase;
+  document.getElementById('sCount').textContent = showAll ? '' : `${stepIdx + 1} / ${D.steps.length}`;
+  document.getElementById('sTitle').textContent = showAll ? 'همه‌ی قطعه‌ها و اتصال‌ها' : st.title;
+  document.getElementById('sText').innerHTML = showAll ? 'روی هر قطعه، سوراخ یا سیم بزن تا شبکه‌اش روشن شود. «همه‌ی مراحل» را دوباره بزن تا به مرحله‌ها برگردی.' : fmt(st.text);
+  document.getElementById('lAll').classList.toggle('on', showAll);
+}
+function fmt(t) {
+  return t.replace(/([A-Za-z0-9+\-]+=[A-P]\d{1,2})|([A-P]\d{1,2}(?:\s*[‑\-→]\s*[A-P]\d{1,2})*)/g,
+    m => `<span class="holes">${m}</span>`);
+}
+function goStep(i, moveCam) {
+  stepIdx = Math.max(0, Math.min(D.steps.length - 1, i)); showAll = false; selNet = null; hideInfo();
+  const st = D.steps[stepIdx];
+  const prevSolo = goStep.lastSolo; goStep.lastSolo = soloU();
+  if (moveCam !== false && st.side) {
+    if (view !== '3' || prevSolo !== goStep.lastSolo) setView(view !== '3' ? st.side : '3');
+    if (view === '3') { const wantB = st.side === 'B'; if ((sph.ph > Math.PI / 2) !== wantB) { sph.ph = Math.PI - sph.ph; target.y = 2 * (soloU() ? LV(1) : 0) - target.y; placeCam(); } }
+  }
+  // ESP hides itself while working under it
+  refresh();
+  try { localStorage.setItem('pb-step', stepIdx); } catch (e) {}
+}
+document.getElementById('prev').onclick = () => goStep(stepIdx - 1);
+document.getElementById('next').onclick = () => goStep(stepIdx + 1);
+document.getElementById('vA').onclick = () => setView('A');
+document.getElementById('vB').onclick = () => setView('B');
+document.getElementById('v3').onclick = () => setView('3');
+function toggle(id, key) { const b = document.getElementById(id); b.onclick = () => { layer[key] = !layer[key]; b.classList.toggle('on', layer[key]); refresh(); }; }
+toggle('lEsp', 'esp'); toggle('lMod', 'mod'); toggle('lLbl', 'lbl'); toggle('lUp', 'up');
+document.getElementById('lAll').onclick = () => { showAll = !showAll; selNet = null; hideInfo(); refresh(); };
+
+// info + list modals
+const mInfo = document.getElementById('mInfo'), mList = document.getElementById('mList');
+document.getElementById('infoCard').innerHTML = INFO_HTML;
+document.getElementById('bInfo').onclick = () => mInfo.style.display = 'flex';
+mInfo.onclick = e => { if (e.target === mInfo) mInfo.style.display = 'none'; };
+document.getElementById('list').onclick = () => {
+  let html = '<h3>مرحله‌ها</h3><table>', ph = '';
+  D.steps.forEach((s, i) => {
+    if (s.phase !== ph) { ph = s.phase; html += `<tr><th colspan="2" style="color:var(--accent);padding-top:10px">${ph}</th></tr>`; }
+    html += `<tr data-i="${i}" style="cursor:pointer${i === stepIdx ? ';background:#2a2f18' : ''}"><td class="ltr" style="width:34px">${i + 1}</td><td>${s.title}</td></tr>`;
+  });
+  html += '</table>';
+  const card = document.getElementById('listCard'); card.innerHTML = html;
+  card.querySelectorAll('tr[data-i]').forEach(tr => tr.onclick = () => { mList.style.display = 'none'; goStep(+tr.dataset.i); });
+  mList.style.display = 'flex';
+  const cur = card.querySelector(`tr[data-i="${stepIdx}"]`); if (cur) cur.scrollIntoView({ block: 'center' });
+};
+mList.onclick = e => { if (e.target === mList) mList.style.display = 'none'; };
+
+// picking
+const ray = new THREE.Raycaster();
+const info = document.getElementById('info');
+function hideInfo() { info.style.display = 'none'; }
+function pick(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera({ x: (cx - r.left) / r.width * 2 - 1, y: -(cy - r.top) / r.height * 2 + 1 }, camera);
+  const cand = objs.filter(o => o.mesh.visible && (o.kind === 'board' || o.mesh.material.opacity > 0.5)).map(o => o.mesh);
+  const hit = ray.intersectObjects(cand, false)[0];
+  if (!hit || hit.object.userData.kind === 'board') { selNet = null; hideInfo(); refresh(); return; }
+  const u = hit.object.userData;
+  let html = '';
+  if (u.kind === 'pin' || u.kind === 'padwire') {
+    const pn = u.pin || u.part.pins[0];
+    html = `<b><bdi>${u.part.kind === 'pad' ? u.part.title : u.part.ref + ' · ' + pn.name}</bdi></b><br>${LVNAME[u.part.lvl || 0]} · سوراخ <span class="holes">${pn.hole || hname(pn.x, pn.y)}</span>`;
+    if (pn.net) html += `<br><span class="net" style="background:${netColor(pn.net)}"></span>${pn.net}`;
+    selNet = pn.net || null;
+  } else if (u.kind === 'conn') {
+    const c = D.conns[u.conn];
+    const kind = { wire: 'سیم روکش‌دار', trail: 'مسیر لحیم', bridge: 'پل لحیم' }[c.kind];
+    html = `<b>${kind} · ${LVNAME[c.lvl || 0]} · رو ${c.side}</b><br><span class="holes">${c.names.join(' → ')}</span><br><span class="net" style="background:${netColor(c.net)}"></span>${c.net}`;
+    selNet = c.net;
+  } else if (u.kind === 'body') {
+    const p = u.part;
+    html = `<b>${p.ref} · ${p.title}</b><br>${LVNAME[p.lvl || 0]} · رو ${p.side}<br><span class="holes">${p.pins.map(q => q.name + '=' + q.hole).join(' ')}</span>`;
+    selNet = null;
+    showAll || null;
+  }
+  info.innerHTML = html; info.style.display = 'block';
+  refresh();
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (view !== '3') setView(view); else placeCam();
+}
+addEventListener('resize', resize);
+let start = 0; try { start = +(localStorage.getItem('pb-step') || 0); } catch (e) {}
+resize(); setView('3');
+goStep(isFinite(start) ? start : 0, false);
+if (location.hash === '#all') { showAll = true; refresh(); }
+(function loop() { renderer.render(scene, camera); requestAnimationFrame(loop); })();
+window.__pb = { setView, goStep, refresh, layer, get showAll() { return showAll; }, set showAll(v) { showAll = v; refresh(); } };
+</script>
+</body>
+</html>

@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>پرف‌بورد دوطبقه — Desk Companion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #11151a; --panel: rgba(22, 27, 34, 0.94); --line: #2c343f; --text: #e8edf2; --dim: #8b97a5;
+    --accent: #f2b33d; --a: #4fb0ff; --b: #ff7a59;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: Vazirmatn, system-ui, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .bar { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 6px; align-items: center;
+    padding: 8px 10px; background: linear-gradient(var(--bg), rgba(17,21,26,0)); z-index: 5; flex-wrap: wrap; }
+  .bar h1 { font-size: 15px; margin: 0 4px 0 auto; font-weight: 800; white-space: nowrap; }
+  button, .chip { font: inherit; font-size: 13px; color: var(--text); background: #1c232c; border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 11px; cursor: pointer; white-space: nowrap; }
+  button.on { background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 600; }
+  button.sa.on { background: var(--a); border-color: var(--a); color: #00121f; }
+  button.sb.on { background: var(--b); border-color: var(--b); color: #200500; }
+  .layers { position: fixed; top: 50px; left: 8px; display: flex; gap: 5px; z-index: 5; flex-wrap: wrap; direction: rtl; }
+  .layers button { font-size: 12px; padding: 4px 9px; border-radius: 8px; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
+    border-radius: 16px 16px 0 0; z-index: 6; padding: 10px 14px 14px; max-height: 46vh; display: flex; flex-direction: column;
+    backdrop-filter: blur(6px); }
+  .sheet .row { display: flex; gap: 8px; align-items: center; }
+  .sheet .phase { font-size: 12px; color: var(--accent); }
+  .sheet .count { font-size: 12px; color: var(--dim); margin-right: auto; direction: ltr; }
+  .sheet h2 { font-size: 16px; margin: 6px 0 4px; }
+  .sheet .text { font-size: 14px; line-height: 1.9; overflow-y: auto; }
+  .sheet .text b { color: var(--accent); }
+  .holes { direction: ltr; unicode-bidi: isolate; display: inline-block; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .nav { display: flex; gap: 8px; margin-top: 10px; }
+  .nav button { flex: 1; padding: 10px; font-size: 15px; }
+  .info { position: fixed; top: 88px; right: 8px; max-width: 260px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 9px 11px; font-size: 13px; line-height: 1.8; z-index: 5; display: none; }
+  .info .net { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 5px; vertical-align: middle; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 20; display: none; align-items: flex-end; justify-content: center; }
+  .modal .card { background: #161b22; border: 1px solid var(--line); border-radius: 16px 16px 0 0; width: 100%; max-width: 760px;
+    max-height: 86vh; overflow-y: auto; padding: 16px 18px 24px; font-size: 14px; line-height: 1.9; }
+  .modal h3 { margin: 14px 0 4px; font-size: 15px; color: var(--accent); }
+  .modal table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .modal td, .modal th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: right; vertical-align: top; }
+  .modal .ltr { direction: ltr; unicode-bidi: embed; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+  .legend span i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 4px; vertical-align: middle; }
+  .toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: #000c; padding: 6px 12px;
+    border-radius: 10px; font-size: 13px; z-index: 30; display: none; }
+  .err { color: #ff6b6b; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar">
+  <h1>پرف‌بورد دوطبقه</h1>
+  <button id="vA" class="sa">رو A</button>
+  <button id="vB" class="sb">رو B</button>
+  <button id="v3" class="on">سه‌بعدی</button>
+  <button id="bInfo">ⓘ</button>
+</div>
+<div class="layers">
+  <button id="lEsp" class="on">ESP</button>
+  <button id="lUp" class="on">طبقه‌ی بالا</button>
+  <button id="lMod" class="on">ماژول‌ها</button>
+  <button id="lLbl" class="on">برچسب</button>
+  <button id="lAll">همه‌ی مراحل</button>
+</div>
+<div class="info" id="info"></div>
+<div class="toast" id="toast"></div>
+<div class="sheet" id="sheet">
+  <div class="row"><span class="phase" id="sPhase"></span><span class="count" id="sCount"></span></div>
+  <h2 id="sTitle"></h2>
+  <div class="text" id="sText"></div>
+  <div class="nav"><button id="prev">→ قبلی</button><button id="list">فهرست</button><button id="next">بعدی ←</button></div>
+</div>
+<div class="modal" id="mInfo"><div class="card" id="infoCard"></div></div>
+<div class="modal" id="mList"><div class="card" id="listCard"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const D = {"W": 12, "H": 17, "pitch": 2.54, "cols": "ABCDEFGHIJKLMNOP", "parts": [{"ref": "X1", "kind": "link", "side": "A", "title": "سوکت‌های طبقه‌ی پایین (به نری‌های طبقه‌ی بالا)", "value": "", "note": "", "lvl": 0, "pins": [{"name": "RST", "x": 2, "y": 8, "net": "ESP_RST", "hole": "C9"}, {"name": "TX", "x": 2, "y": 9, "net": "ESP_TX", "hole": "C10"}, {"name": "RX", "x": 2, "y": 10, "net": "ESP_RX", "hole": "C11"}, {"name": "IO19", "x": 2, "y": 11, "net": "I2S_WS", "hole": "C12"}, {"name": "IO20", "x": 2, "y": 12, "net": "I2S_DIN", "hole": "C13"}, {"name": "IO0", "x": 2, "y": 13, "net": "ESP_IO0", "hole": "C14"}, {"name": "GND", "x": 2, "y": 14, "net": "GND", "hole": "C15"}, {"name": "3V3", "x": 2, "y": 15, "net": "3V3", "hole": "C16"}, {"name": "IO41", "x": 9, "y": 8, "net": "I2C_SDA", "hole": "J9"}, {"name": "IO40", "x": 9, "y": 9, "net": "I2C_SCL", "hole": "J10"}, {"name": "IO39", "x": 9, "y": 10, "net": "TOUCH_HEAD", "hole": "J11"}, {"name": "IO38", "x": 9, "y": 11, "net": "SPK_PWM", "hole": "J12"}, {"name": "IO47", "x": 9, "y": 12, "net": "MOT_PWM", "hole": "J13"}, {"name": "IO14", "x": 9, "y": 13, "net": "I2S_BCLK", "hole": "J14"}, {"name": "GND2", "x": 9, "y": 14, "net": "GND", "hole": "J15"}, {"name": "VCC", "x": 9, "y": 15, "net": "5V", "hole": "J16"}], "bodies": [{"x0": 1.5, "y0": 7.5, "x1": 2.5, "y1": 15.5, "z0": 0, "z1": 8.5, "shape": "box", "color": "#222", "label": "socket 1x8", "top": null}, {"x0": 8.5, "y0": 7.5, "x1": 9.5, "y1": 15.5, "z0": 0, "z1": 8.5, "shape": "box", "color": "#222", "label": "socket 1x8", "top": null}, {"x0": 0.5, "y0": 7.5, "x1": 10.5, "y1": 15.5, "z0": 7.5, "z1": 10.1, "shape": "box", "color": "#2f7d4a", "label": "(upper board)", "top": null}, {"x0": 0.5, "y0": 7.5, "x1": 1.5, "y1": 15.5, "z0": 10.1, "z1": 18.6, "shape": "box", "color": "#222", "label": "(upper sockets)", "top": null}, {"x0": 1.5, "y0": 7.5, "x1": 2.5, "y1": 15.5, "z0": 10.1, "z1": 18.6, "shape": "box", "color": "#222", "label": "(upper sockets)", "top": null}, {"x0": 8.5, "y0": 7.5, "x1": 9.5, "y1": 15.5, "z0": 10.1, "z1": 18.6, "shape": "box", "color": "#222", "label": "(upper sockets)", "top": null}, {"x0": 9.5, "y0": 7.5, "x1": 10.5, "y1": 15.5, "z0": 10.1, "z1": 18.6, "shape": "box", "color": "#222", "label": "(upper sockets)", "top": null}, {"x0": 0.18503937007873983, "y0": 0.4330708661417315, "x1": 10.81496062992126, "y1": 16.37795275590551, "z0": 16.6, "z1": 25.6, "shape": "box", "color": "#1e3a5f", "label": "(ESP)", "top": null}]}, {"ref": "M1", "kind": "ads", "side": "A", "title": "ADS1115", "value": "", "note": "", "lvl": 0, "pins": [{"name": "A3", "x": 1, "y": 0, "net": "GND", "hole": "B1"}, {"name": "A2", "x": 2, "y": 0, "net": "TOUCH_BACK", "hole": "C1"}, {"name": "A1", "x": 3, "y": 0, "net": "VBAT_SENSE", "hole": "D1"}, {"name": "A0", "x": 4, "y": 0, "net": "LDR", "hole": "E1"}, {"name": "ALRT", "x": 5, "y": 0, "net": null, "hole": "F1"}, {"name": "ADDR", "x": 6, "y": 0, "net": "GND", "hole": "G1"}, {"name": "SDA", "x": 7, "y": 0, "net": "I2C_SDA", "hole": "H1"}, {"name": "SCL", "x": 8, "y": 0, "net": "I2C_SCL", "hole": "I1"}, {"name": "GND", "x": 9, "y": 0, "net": "GND", "hole": "J1"}, {"name": "VDD", "x": 10, "y": 0, "net": "3V3", "hole": "K1"}], "bodies": [{"x0": 0.5, "y0": -0.5, "x1": 10.5, "y1": 0.5, "z0": 0, "z1": 8.5, "shape": "box", "color": "#222", "label": "socket 1x10", "top": null}, {"x0": 0.5, "y0": -0.5, "x1": 10.5, "y1": 0.5, "z0": 8.5, "z1": 11.0, "shape": "box", "color": "#333", "label": "module pins", "top": null}, {"x0": -0.07086614173228334, "y0": -0.5118110236220472, "x1": 11.070866141732283, "y1": 6.574803149606299, "z0": 10.5, "z1": 11.0, "shape": "box", "color": "#1f5fbf", "label": "(0.5 mm kept free under ADS1115)", "top": null}, {"x0": -0.07086614173228334, "y0": -0.5118110236220472, "x1": 11.070866141732283, "y1": 6.574803149606299, "z0": 11.0, "z1": 12.6, "shape": "box", "color": "#1f5fbf", "label": "ADS1115", "top": true}, {"x0": 4.909448818897638, "y0": 2.440944881889764, "x1": 6.090551181102362, "y1": 3.622047244094488, "z0": 12.6, "z1": 13.8, "shape": "box", "color": "#111", "label": "ADS1115 chip", "top": null}]}, {"ref": "CAP", "kind": "cap", "side": "B", "title": "470uF", "value": "470uF", "note": "", "lvl": 0, "pins": [{"name": "+", "x": 3, "y": 3, "net": "5V", "hole": "D4"}, {"name": "-", "x": 3, "y": 5, "net": "GND", "hole": "D6"}], "bodies": [{"x0": 1.031496062992126, "y0": 2.031496062992126, "x1": 4.968503937007874, "y1": 5.968503937007874, "z0": 0.3, "z1": 13.3, "shape": "cylz", "color": "#1b4f9c", "label": "470uF", "top": null}]}, {"ref": "Q2", "kind": "to220", "side": "A", "title": "IRLZ44N", "value": "IRLZ44N", "note": "", "lvl": 0, "pins": [{"name": "G", "x": 5, "y": 8, "net": "GATE", "hole": "F9"}, {"name": "D", "x": 6, "y": 8, "net": "SPK_N", "hole": "G9"}, {"name": "S", "x": 7, "y": 8, "net": "GND", "hole": "H9"}], "bodies": [{"x0": 3.952755905511811, "y0": 0.8401574803149598, "x1": 8.047244094488189, "y1": 7.1, "z0": 0.2, "z1": 4.7, "shape": "to220f", "color": "#151515", "label": "IRLZ44N", "top": null, "dir": 1}]}, {"ref": "M2", "kind": "bmi", "side": "A", "title": "BMI160", "value": "", "note": "", "lvl": 0, "pins": [{"name": "SAO", "x": 8, "y": 8, "net": "3V3", "hole": "I9"}, {"name": "CS", "x": 8, "y": 9, "net": "3V3", "hole": "I10"}, {"name": "SDA", "x": 8, "y": 10, "net": "I2C_SDA", "hole": "I11"}, {"name": "SCL", "x": 8, "y": 11, "net": "I2C_SCL", "hole": "I12"}, {"name": "GND", "x": 8, "y": 12, "net": "GND", "hole": "I13"}, {"name": "3V3", "x": 8, "y": 13, "net": "3V3", "hole": "I14"}, {"name": "VIN", "x": 8, "y": 14, "net": null, "hole": "I15"}], "bodies": [{"x0": 7.5, "y0": 7.5, "x1": 8.5, "y1": 14.5, "z0": 0.0, "z1": 2.5, "shape": "box", "color": "#333", "label": "module pins", "top": null}, {"x0": 3.3543307086614167, "y0": 7.456692913385827, "x1": 8.472440944881889, "y1": 14.543307086614174, "z0": 2.0, "z1": 2.5, "shape": "box", "color": "#6b2fa0", "label": "(0.5 mm kept free under BMI160)", "top": null}, {"x0": 3.3543307086614167, "y0": 7.456692913385827, "x1": 8.472440944881889, "y1": 14.543307086614174, "z0": 2.5, "z1": 4.1, "shape": "box", "color": "#6b2fa0", "label": "BMI160", "top": true}, {"x0": 5.677165354330708, "y0": 10.763779527559056, "x1": 6.149606299212598, "y1": 11.236220472440944, "z0": 4.1, "z1": 5.3, "shape": "box", "color": "#111", "label": "BMI160 chip", "top": null}]}, {"ref": "SW1", "kind": "tact", "side": "B", "title": "BOOT", "value": "BOOT", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 3, "y": 12, "net": "ESP_IO0", "hole": "D13"}, {"name": "2", "x": 6, "y": 12, "net": "ESP_IO0", "hole": "G13"}, {"name": "3", "x": 3, "y": 14, "net": "GND", "hole": "D15"}, {"name": "4", "x": 6, "y": 14, "net": "GND", "hole": "G15"}], "bodies": [{"x0": 3.318897637795276, "y0": 11.818897637795276, "x1": 5.681102362204724, "y1": 14.181102362204724, "z0": 0, "z1": 3.5, "shape": "box", "color": "#2a2a2a", "label": "BOOT", "top": null}, {"x0": 3.9, "y0": 12.4, "x1": 5.1, "y1": 13.6, "z0": 3.5, "z1": 6.0, "shape": "cylz", "color": "#d24", "label": "", "top": null}]}, {"ref": "SW2", "kind": "tact", "side": "B", "title": "RESET", "value": "RESET", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 3, "y": 9, "net": "ESP_RST", "hole": "D10"}, {"name": "2", "x": 6, "y": 9, "net": "ESP_RST", "hole": "G10"}, {"name": "3", "x": 3, "y": 11, "net": "GND", "hole": "D12"}, {"name": "4", "x": 6, "y": 11, "net": "GND", "hole": "G12"}], "bodies": [{"x0": 3.318897637795276, "y0": 8.818897637795276, "x1": 5.681102362204724, "y1": 11.181102362204724, "z0": 0, "z1": 3.5, "shape": "box", "color": "#2a2a2a", "label": "RESET", "top": null}, {"x0": 3.9, "y0": 9.4, "x1": 5.1, "y1": 10.6, "z0": 3.5, "z1": 6.0, "shape": "cylz", "color": "#d24", "label": "", "top": null}]}, {"ref": "LDR1", "kind": "ldr", "side": "B", "title": "LDR", "value": "LDR", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 10, "y": 2, "net": "3V3", "hole": "K3"}, {"name": "2", "x": 10, "y": 3, "net": "LDR", "hole": "K4"}], "bodies": [{"x0": 8.996062992125985, "y0": 1.4960629921259843, "x1": 11.003937007874015, "y1": 3.5039370078740157, "z0": 4.0, "z1": 6.2, "shape": "cylz", "color": "#c9772e", "label": "LDR", "top": null}]}, {"ref": "D-SPK", "kind": "diode", "side": "A", "title": "1N5819", "value": "1N5819", "note": "", "lvl": 0, "pins": [{"name": "K", "x": 6, "y": 16, "net": "5V", "hole": "G17"}, {"name": "A", "x": 7, "y": 16, "net": "SPK_N", "hole": "H17"}], "bodies": [{"x0": 5.468503937007874, "y0": 15.468503937007874, "x1": 6.531496062992126, "y1": 16.531496062992126, "z0": 0.5, "z1": 5.7, "shape": "cylz", "color": "#202020", "label": "1N5819", "top": null}]}, {"ref": "Q1", "kind": "to92", "side": "A", "title": "2N3904", "value": "2N3904", "note": "", "lvl": 0, "pins": [{"name": "E", "x": 9, "y": 6, "net": "GND", "hole": "J7"}, {"name": "B", "x": 10, "y": 6, "net": "BASE", "hole": "K7"}, {"name": "C", "x": 11, "y": 6, "net": "MOT_N", "hole": "L7"}], "bodies": [{"x0": 9.094488188976378, "y0": 5.271653543307087, "x1": 10.905511811023622, "y1": 6.728346456692913, "z0": 2.0, "z1": 6.6, "shape": "to92", "color": "#111", "label": "2N3904", "top": null}]}, {"ref": "D-MOT", "kind": "diode", "side": "A", "title": "1N4148", "value": "1N4148", "note": "", "lvl": 0, "pins": [{"name": "K", "x": 10, "y": 15, "net": "3V3", "hole": "K16"}, {"name": "A", "x": 10, "y": 13, "net": "MOT_N", "hole": "K14"}], "bodies": [{"x0": 9.625984251968504, "y0": 13.21259842519685, "x1": 10.374015748031496, "y1": 14.78740157480315, "z0": 0, "z1": 1.9, "shape": "cyly", "color": "#c0392b", "label": "1N4148", "top": null}]}, {"ref": "CAP2", "kind": "capd", "side": "A", "title": "10nF", "value": "10nF", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 1, "y": 13, "net": "5V", "hole": "B14"}, {"name": "2", "x": 1, "y": 15, "net": "GND", "hole": "B16"}], "bodies": [{"x0": 0.4881889763779528, "y0": 13.015748031496063, "x1": 1.5118110236220472, "y1": 14.984251968503937, "z0": 0.5, "z1": 6.0, "shape": "box", "color": "#d98c2b", "label": "10nF", "top": null}]}, {"ref": "R1", "kind": "res", "side": "A", "title": "R 100R", "value": "100R", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 4, "y": 16, "net": "SPK_PWM", "hole": "E17"}, {"name": "2", "x": 5, "y": 16, "net": "GATE", "hole": "F17"}], "bodies": [{"x0": 3.547244094488189, "y0": 15.547244094488189, "x1": 4.452755905511811, "y1": 16.45275590551181, "z0": 0.5, "z1": 9.0, "shape": "cylz", "color": "#d9c9a3", "label": "100R", "top": null}]}, {"ref": "R2", "kind": "res", "side": "A", "title": "R 10k", "value": "10k", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 2, "y": 7, "net": "GATE", "hole": "C8"}, {"name": "2", "x": 3, "y": 7, "net": "GND", "hole": "D8"}], "bodies": [{"x0": 1.547244094488189, "y0": 6.547244094488189, "x1": 2.452755905511811, "y1": 7.452755905511811, "z0": 0.5, "z1": 9.0, "shape": "cylz", "color": "#d9c9a3", "label": "10k", "top": null}]}, {"ref": "R3", "kind": "res", "side": "A", "title": "R 1k", "value": "1k", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 10, "y": 8, "net": "BASE", "hole": "K9"}, {"name": "2", "x": 10, "y": 12, "net": "MOT_PWM", "hole": "K13"}], "bodies": [{"x0": 9.547244094488189, "y0": 8.65, "x1": 10.452755905511811, "y1": 11.35, "z0": 0, "z1": 2.3, "shape": "cyly", "color": "#d9c9a3", "label": "1k", "top": null}]}, {"ref": "R4", "kind": "res", "side": "A", "title": "R 10k", "value": "10k", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 9, "y": 3, "net": "LDR", "hole": "J4"}, {"name": "2", "x": 9, "y": 4, "net": "GND", "hole": "J5"}], "bodies": [{"x0": 8.547244094488189, "y0": 2.547244094488189, "x1": 9.452755905511811, "y1": 3.452755905511811, "z0": 0.5, "z1": 9.0, "shape": "cylz", "color": "#d9c9a3", "label": "10k", "top": null}]}, {"ref": "R5", "kind": "res", "side": "A", "title": "R 100k", "value": "100k", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 2, "y": 1, "net": "VBAT", "hole": "C2"}, {"name": "2", "x": 3, "y": 1, "net": "VBAT_SENSE", "hole": "D2"}], "bodies": [{"x0": 1.547244094488189, "y0": 0.547244094488189, "x1": 2.452755905511811, "y1": 1.452755905511811, "z0": 0.5, "z1": 9.0, "shape": "cylz", "color": "#d9c9a3", "label": "100k", "top": null}]}, {"ref": "R6", "kind": "res", "side": "A", "title": "R 100k", "value": "100k", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 10, "y": 4, "net": "VBAT_SENSE", "hole": "K5"}, {"name": "2", "x": 10, "y": 5, "net": "GND", "hole": "K6"}], "bodies": [{"x0": 9.547244094488189, "y0": 3.547244094488189, "x1": 10.452755905511811, "y1": 4.452755905511811, "z0": 0.5, "z1": 9.0, "shape": "cylz", "color": "#d9c9a3", "label": "100k", "top": null}]}, {"ref": "R7", "kind": "res", "side": "A", "title": "R 10k", "value": "10k", "note": "", "lvl": 0, "pins": [{"name": "1", "x": 0, "y": 15, "net": "ESP_RX", "hole": "A16"}, {"name": "2", "x": 0, "y": 16, "net": "3V3", "hole": "A17"}], "bodies": [{"x0": -0.452755905511811, "y0": 14.547244094488189, "x1": 0.452755905511811, "y1": 15.452755905511811, "z0": 0.5, "z1": 9.0, "shape": "cylz", "color": "#d9c9a3", "label": "10k", "top": null}]}, {"ref": "J1", "kind": "pad", "side": "A", "title": "POWER BAT+", "value": "", "note": "POWER", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 1, "net": "B+", "hole": "A2"}], "bodies": []}, {"ref": "J2", "kind": "pad", "side": "A", "title": "POWER SW-a", "value": "", "note": "POWER", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 2, "net": "B+", "hole": "A3"}], "bodies": []}, {"ref": "J3", "kind": "pad", "side": "A", "title": "POWER SW-b", "value": "", "note": "POWER", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 3, "net": "VBAT", "hole": "A4"}], "bodies": []}, {"ref": "J4", "kind": "pad", "side": "A", "title": "POWER BOOST IN+", "value": "", "note": "POWER", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 4, "net": "VBAT", "hole": "A5"}], "bodies": []}, {"ref": "J5", "kind": "pad", "side": "A", "title": "POWER BOOST OUT+", "value": "", "note": "POWER", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 5, "net": "5V", "hole": "A6"}], "bodies": []}, {"ref": "J6", "kind": "pad", "side": "A", "title": "POWER GND", "value": "", "note": "POWER", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 6, "net": "GND", "hole": "A7"}], "bodies": []}, {"ref": "J7", "kind": "pad", "side": "A", "title": "POWER GND", "value": "", "note": "POWER", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 7, "net": "GND", "hole": "A8"}], "bodies": []}, {"ref": "J8", "kind": "pad", "side": "A", "title": "SPEAKER SPK+", "value": "", "note": "SPEAKER", "lvl": 0, "pins": [{"name": "W", "x": 9, "y": 16, "net": "5V", "hole": "J17"}], "bodies": []}, {"ref": "J9", "kind": "pad", "side": "A", "title": "SPEAKER SPK-", "value": "", "note": "SPEAKER", "lvl": 0, "pins": [{"name": "W", "x": 8, "y": 16, "net": "SPK_N", "hole": "I17"}], "bodies": []}, {"ref": "J10", "kind": "pad", "side": "A", "title": "MOTOR M+", "value": "", "note": "MOTOR", "lvl": 0, "pins": [{"name": "W", "x": 10, "y": 16, "net": "3V3", "hole": "K17"}], "bodies": []}, {"ref": "J11", "kind": "pad", "side": "A", "title": "MOTOR M-", "value": "", "note": "MOTOR", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 16, "net": "MOT_N", "hole": "L17"}], "bodies": []}, {"ref": "J12", "kind": "pad", "side": "A", "title": "PROG TX", "value": "", "note": "PROG", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 9, "net": "ESP_TX", "hole": "A10"}], "bodies": []}, {"ref": "J13", "kind": "pad", "side": "A", "title": "PROG RX", "value": "", "note": "PROG", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 10, "net": "ESP_RX", "hole": "A11"}], "bodies": []}, {"ref": "J14", "kind": "pad", "side": "A", "title": "PROG GND", "value": "", "note": "PROG", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 8, "net": "GND", "hole": "A9"}], "bodies": []}, {"ref": "J15", "kind": "pad", "side": "A", "title": "OLED GND", "value": "", "note": "OLED", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 4, "net": "GND", "hole": "L5"}], "bodies": []}, {"ref": "J16", "kind": "pad", "side": "A", "title": "OLED VCC", "value": "", "note": "OLED", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 3, "net": "3V3", "hole": "L4"}], "bodies": []}, {"ref": "J17", "kind": "pad", "side": "A", "title": "OLED SCL", "value": "", "note": "OLED", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 1, "net": "I2C_SCL", "hole": "L2"}], "bodies": []}, {"ref": "J18", "kind": "pad", "side": "A", "title": "OLED SDA", "value": "", "note": "OLED", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 0, "net": "I2C_SDA", "hole": "L1"}], "bodies": []}, {"ref": "J19", "kind": "pad", "side": "A", "title": "DS3231 GND", "value": "", "note": "DS3231", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 5, "net": "GND", "hole": "L6"}], "bodies": []}, {"ref": "J20", "kind": "pad", "side": "A", "title": "DS3231 VCC", "value": "", "note": "DS3231", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 7, "net": "3V3", "hole": "L8"}], "bodies": []}, {"ref": "J21", "kind": "pad", "side": "A", "title": "DS3231 SDA", "value": "", "note": "DS3231", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 8, "net": "I2C_SDA", "hole": "L9"}], "bodies": []}, {"ref": "J22", "kind": "pad", "side": "A", "title": "DS3231 SCL", "value": "", "note": "DS3231", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 9, "net": "I2C_SCL", "hole": "L10"}], "bodies": []}, {"ref": "J23", "kind": "pad", "side": "A", "title": "MIC GND", "value": "", "note": "MIC", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 14, "net": "GND", "hole": "A15"}], "bodies": []}, {"ref": "J24", "kind": "pad", "side": "A", "title": "MIC VDD", "value": "", "note": "MIC", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 13, "net": "3V3", "hole": "A14"}], "bodies": []}, {"ref": "J25", "kind": "pad", "side": "A", "title": "MIC SD", "value": "", "note": "MIC", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 12, "net": "I2S_DIN", "hole": "A13"}], "bodies": []}, {"ref": "J26", "kind": "pad", "side": "A", "title": "MIC SCK", "value": "", "note": "MIC", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 13, "net": "I2S_BCLK", "hole": "L14"}], "bodies": []}, {"ref": "J27", "kind": "pad", "side": "A", "title": "MIC WS", "value": "", "note": "MIC", "lvl": 0, "pins": [{"name": "W", "x": 0, "y": 11, "net": "I2S_WS", "hole": "A12"}], "bodies": []}, {"ref": "J28", "kind": "pad", "side": "A", "title": "TOUCH HEAD GND", "value": "", "note": "TOUCH HEAD", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 14, "net": "GND", "hole": "L15"}], "bodies": []}, {"ref": "J29", "kind": "pad", "side": "A", "title": "TOUCH HEAD VCC", "value": "", "note": "TOUCH HEAD", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 11, "net": "3V3", "hole": "L12"}], "bodies": []}, {"ref": "J30", "kind": "pad", "side": "A", "title": "TOUCH HEAD OUT", "value": "", "note": "TOUCH HEAD", "lvl": 0, "pins": [{"name": "W", "x": 11, "y": 10, "net": "TOUCH_HEAD", "hole": "L11"}], "bodies": []}, {"ref": "J31", "kind": "pad", "side": "A", "title": "TOUCH BACK GND", "value": "", "note": "TOUCH BACK", "lvl": 0, "pins": [{"name": "W", "x": 1, "y": 16, "net": "GND", "hole": "B17"}], "bodies": []}, {"ref": "J32", "kind": "pad", "side": "A", "title": "TOUCH BACK VCC", "value": "", "note": "TOUCH BACK", "lvl": 0, "pins": [{"name": "W", "x": 3, "y": 16, "net": "3V3", "hole": "D17"}], "bodies": []}, {"ref": "J33", "kind": "pad", "side": "A", "title": "TOUCH BACK OUT", "value": "", "note": "TOUCH BACK", "lvl": 0, "pins": [{"name": "W", "x": 2, "y": 16, "net": "TOUCH_BACK", "hole": "C17"}], "bodies": []}, {"ref": "U1", "kind": "esp", "side": "A", "title": "ESP32-S3-CAM (HW-679)", "value": "", "note": "", "lvl": 1, "pins": [{"name": "RST", "x": 1, "y": 8, "net": "ESP_RST", "hole": "A1"}, {"name": "TX", "x": 1, "y": 9, "net": "ESP_TX", "hole": "A2"}, {"name": "RX", "x": 1, "y": 10, "net": "ESP_RX", "hole": "A3"}, {"name": "IO19", "x": 1, "y": 11, "net": "I2S_WS", "hole": "A4"}, {"name": "IO20", "x": 1, "y": 12, "net": "I2S_DIN", "hole": "A5"}, {"name": "IO0", "x": 1, "y": 13, "net": "ESP_IO0", "hole": "A6"}, {"name": "GND", "x": 1, "y": 14, "net": "GND", "hole": "A7"}, {"name": "3V3", "x": 1, "y": 15, "net": "3V3", "hole": "A8"}, {"name": "IO41", "x": 10, "y": 8, "net": "I2C_SDA", "hole": "J1"}, {"name": "IO40", "x": 10, "y": 9, "net": "I2C_SCL", "hole": "J2"}, {"name": "IO39", "x": 10, "y": 10, "net": "TOUCH_HEAD", "hole": "J3"}, {"name": "IO38", "x": 10, "y": 11, "net": "SPK_PWM", "hole": "J4"}, {"name": "IO47", "x": 10, "y": 12, "net": "MOT_PWM", "hole": "J5"}, {"name": "IO14", "x": 10, "y": 13, "net": "I2S_BCLK", "hole": "J6"}, {"name": "GND2", "x": 10, "y": 14, "net": "GND", "hole": "J7"}, {"name": "VCC", "x": 10, "y": 15, "net": "5V", "hole": "J8"}], "bodies": [{"x0": 0.5, "y0": 7.5, "x1": 1.5, "y1": 15.5, "z0": 0, "z1": 8.5, "shape": "box", "color": "#222", "label": "socket 1x8", "top": null}, {"x0": 9.5, "y0": 7.5, "x1": 10.5, "y1": 15.5, "z0": 0, "z1": 8.5, "shape": "box", "color": "#222", "label": "socket 1x8", "top": null}, {"x0": 0.18503937007873983, "y0": 0.4330708661417315, "x1": 10.81496062992126, "y1": 16.37795275590551, "z0": 8.5, "z1": 10.1, "shape": "box", "color": "#1e3a5f", "label": "ESP32-S3-CAM", "top": true}, {"x0": 0.5850393700787399, "y0": 0.8330708661417315, "x1": 10.414960629921259, "y1": 15.97795275590551, "z0": 6.5, "z1": 8.5, "shape": "box", "color": "#1e3a5f", "label": "(2 mm kept free under the ESP)", "top": false}, {"x0": 3.8267716535433074, "y0": 1.0330708661417316, "x1": 7.173228346456693, "y1": 4.379527559055117, "z0": 10.1, "z1": 15.0, "shape": "cam", "color": "#111", "label": "camera", "top": null}, {"x0": 1.9566929133858268, "y0": 4.773228346456692, "x1": 9.043307086614174, "y1": 14.81259842519685, "z0": 10.1, "z1": 13.2, "shape": "box", "color": "#8a8f98", "label": "ESP32-S3 module", "top": null}]}, {"ref": "X2", "kind": "linkm", "side": "A", "title": "هدر نری ۱×۸ (پایه‌ی بلند رو به پایین)", "value": "", "note": "", "lvl": 1, "pins": [{"name": "RST", "x": 2, "y": 8, "net": "ESP_RST", "hole": "B1"}, {"name": "TX", "x": 2, "y": 9, "net": "ESP_TX", "hole": "B2"}, {"name": "RX", "x": 2, "y": 10, "net": "ESP_RX", "hole": "B3"}, {"name": "IO19", "x": 2, "y": 11, "net": "I2S_WS", "hole": "B4"}, {"name": "IO20", "x": 2, "y": 12, "net": "I2S_DIN", "hole": "B5"}, {"name": "IO0", "x": 2, "y": 13, "net": "ESP_IO0", "hole": "B6"}, {"name": "GND", "x": 2, "y": 14, "net": "GND", "hole": "B7"}, {"name": "3V3", "x": 2, "y": 15, "net": "3V3", "hole": "B8"}, {"name": "IO41", "x": 9, "y": 8, "net": "I2C_SDA", "hole": "I1"}, {"name": "IO40", "x": 9, "y": 9, "net": "I2C_SCL", "hole": "I2"}, {"name": "IO39", "x": 9, "y": 10, "net": "TOUCH_HEAD", "hole": "I3"}, {"name": "IO38", "x": 9, "y": 11, "net": "SPK_PWM", "hole": "I4"}, {"name": "IO47", "x": 9, "y": 12, "net": "MOT_PWM", "hole": "I5"}, {"name": "IO14", "x": 9, "y": 13, "net": "I2S_BCLK", "hole": "I6"}, {"name": "GND2", "x": 9, "y": 14, "net": "GND", "hole": "I7"}, {"name": "VCC", "x": 9, "y": 15, "net": "5V", "hole": "I8"}], "bodies": [{"x0": 1.5, "y0": 7.5, "x1": 2.5, "y1": 15.5, "z0": 0, "z1": 2.5, "shape": "box", "color": "#222", "label": "header spacer", "top": null}, {"x0": 8.5, "y0": 7.5, "x1": 9.5, "y1": 15.5, "z0": 0, "z1": 2.5, "shape": "box", "color": "#222", "label": "header spacer", "top": null}]}], "conns": [{"kind": "bridge", "net": "GND", "side": "B", "path": [[2, 14], [3, 14]], "lvl": 0, "names": ["C15", "D15"]}, {"kind": "bridge", "net": "GND", "side": "B", "path": [[1, 15], [1, 16]], "lvl": 0, "names": ["B16", "B17"]}, {"kind": "bridge", "net": "GND", "side": "B", "path": [[0, 7], [0, 6]], "lvl": 0, "names": ["A8", "A7"]}, {"kind": "bridge", "net": "GND", "side": "B", "path": [[0, 7], [0, 8]], "lvl": 0, "names": ["A8", "A9"]}, {"kind": "bridge", "net": "GND", "side": "B", "path": [[10, 5], [11, 5]], "lvl": 0, "names": ["K6", "L6"]}, {"kind": "bridge", "net": "GND", "side": "B", "path": [[11, 5], [11, 4]], "lvl": 0, "names": ["L6", "L5"]}, {"kind": "bridge", "net": "3V3", "side": "B", "path": [[10, 16], [10, 15]], "lvl": 0, "names": ["K17", "K16"]}, {"kind": "bridge", "net": "3V3", "side": "B", "path": [[8, 9], [8, 8]], "lvl": 0, "names": ["I10", "I9"]}, {"kind": "bridge", "net": "MOT_PWM", "side": "B", "path": [[9, 12], [10, 12]], "lvl": 0, "names": ["J13", "K13"]}, {"kind": "bridge", "net": "5V", "side": "B", "path": [[9, 15], [9, 16]], "lvl": 0, "names": ["J16", "J17"]}, {"kind": "bridge", "net": "VBAT_SENSE", "side": "B", "path": [[3, 0], [3, 1]], "lvl": 0, "names": ["D1", "D2"]}, {"kind": "bridge", "net": "LDR", "side": "B", "path": [[9, 3], [10, 3]], "lvl": 0, "names": ["J4", "K4"]}, {"kind": "bridge", "net": "SPK_N", "side": "B", "path": [[7, 16], [8, 16]], "lvl": 0, "names": ["H17", "I17"]}, {"kind": "bridge", "net": "VBAT", "side": "B", "path": [[0, 3], [0, 4]], "lvl": 0, "names": ["A4", "A5"]}, {"kind": "bridge", "net": "B+", "side": "B", "path": [[0, 1], [0, 2]], "lvl": 0, "names": ["A2", "A3"]}, {"kind": "trail", "net": "GND", "side": "B", "path": [[2, 14], [1, 14], [1, 15]], "lvl": 0, "names": ["C15", "B15", "B16"]}, {"kind": "trail", "net": "GND", "side": "B", "path": [[1, 14], [0, 14]], "lvl": 0, "names": ["B15", "A15"]}, {"kind": "trail", "net": "GND", "side": "B", "path": [[9, 14], [10, 14], [11, 14]], "lvl": 0, "names": ["J15", "K15", "L15"]}, {"kind": "trail", "net": "GND", "side": "A", "path": [[3, 7], [3, 6], [3, 5]], "lvl": 0, "names": ["D8", "D7", "D6"]}, {"kind": "trail", "net": "GND", "side": "A", "path": [[9, 6], [9, 5], [9, 4]], "lvl": 0, "names": ["J7", "J6", "J5"]}, {"kind": "trail", "net": "GND", "side": "A", "path": [[9, 5], [10, 5]], "lvl": 0, "names": ["J6", "K6"]}, {"kind": "trail", "net": "ESP_RST", "side": "B", "path": [[2, 8], [3, 8], [3, 9]], "lvl": 0, "names": ["C9", "D9", "D10"]}, {"kind": "trail", "net": "ESP_TX", "side": "B", "path": [[2, 9], [1, 9], [0, 9]], "lvl": 0, "names": ["C10", "B10", "A10"]}, {"kind": "trail", "net": "ESP_RX", "side": "B", "path": [[2, 10], [1, 10], [0, 10]], "lvl": 0, "names": ["C11", "B11", "A11"]}, {"kind": "trail", "net": "I2S_WS", "side": "B", "path": [[2, 11], [1, 11], [0, 11]], "lvl": 0, "names": ["C12", "B12", "A12"]}, {"kind": "trail", "net": "I2S_DIN", "side": "B", "path": [[2, 12], [1, 12], [0, 12]], "lvl": 0, "names": ["C13", "B13", "A13"]}, {"kind": "trail", "net": "3V3", "side": "B", "path": [[2, 15], [3, 15], [3, 16]], "lvl": 0, "names": ["C16", "D16", "D17"]}, {"kind": "trail", "net": "3V3", "side": "A", "path": [[11, 3], [11, 2], [10, 2]], "lvl": 0, "names": ["L4", "L3", "K3"]}, {"kind": "trail", "net": "3V3", "side": "B", "path": [[10, 2], [10, 1], [10, 0]], "lvl": 0, "names": ["K3", "K2", "K1"]}, {"kind": "trail", "net": "I2C_SCL", "side": "B", "path": [[9, 9], [10, 9], [11, 9]], "lvl": 0, "names": ["J10", "K10", "L10"]}, {"kind": "trail", "net": "TOUCH_HEAD", "side": "B", "path": [[9, 10], [10, 10], [11, 10]], "lvl": 0, "names": ["J11", "K11", "L11"]}, {"kind": "trail", "net": "BASE", "side": "A", "path": [[10, 6], [10, 7], [10, 8]], "lvl": 0, "names": ["K7", "K8", "K9"]}, {"kind": "trail", "net": "GND", "side": "B", "path": [[6, 14], [7, 14], [7, 13], [7, 12], [8, 12]], "lvl": 0, "names": ["G15", "H15", "H14", "H13", "I13"]}, {"kind": "trail", "net": "GND", "side": "A", "path": [[7, 12], [7, 11], [6, 11]], "lvl": 0, "names": ["H13", "H12", "G12"]}, {"kind": "trail", "net": "GND", "side": "A", "path": [[3, 6], [2, 6], [1, 6], [0, 6]], "lvl": 0, "names": ["D7", "C7", "B7", "A7"]}, {"kind": "trail", "net": "GND", "side": "B", "path": [[9, 0], [9, 1], [8, 1], [7, 1], [6, 1], [6, 0]], "lvl": 0, "names": ["J1", "J2", "I2", "H2", "G2", "G1"]}, {"kind": "trail", "net": "5V", "side": "B", "path": [[9, 15], [8, 15], [7, 15], [6, 15], [6, 16]], "lvl": 0, "names": ["J16", "I16", "H16", "G16", "G17"]}, {"kind": "trail", "net": "GND", "side": "A", "path": [[7, 11], [7, 10], [7, 9], [7, 8]], "lvl": 0, "names": ["H12", "H11", "H10", "H9"]}, {"kind": "trail", "net": "GND", "side": "B", "path": [[7, 8], [7, 7], [6, 7], [5, 7], [4, 7], [3, 7]], "lvl": 0, "names": ["H9", "H8", "G8", "F8", "E8", "D8"]}, {"kind": "trail", "net": "GND", "side": "B", "path": [[7, 7], [8, 7], [9, 7], [9, 6]], "lvl": 0, "names": ["H8", "I8", "J8", "J7"]}, {"kind": "trail", "net": "GND", "side": "B", "path": [[9, 4], [8, 4], [8, 3], [8, 2], [8, 1]], "lvl": 0, "names": ["J5", "I5", "I4", "I3", "I2"]}, {"kind": "trail", "net": "VBAT", "side": "B", "path": [[2, 1], [1, 1]], "lvl": 0, "names": ["C2", "B2"]}, {"kind": "trail", "net": "VBAT", "side": "A", "path": [[1, 1], [1, 2], [1, 3], [0, 3]], "lvl": 0, "names": ["B2", "B3", "B4", "A4"]}, {"kind": "trail", "net": "5V", "side": "A", "path": [[0, 5], [1, 5], [2, 5], [2, 4], [3, 4], [3, 3]], "lvl": 0, "names": ["A6", "B6", "C6", "C5", "D5", "D4"]}, {"kind": "trail", "net": "GATE", "side": "A", "path": [[5, 8], [5, 9], [5, 10], [5, 11], [5, 12], [5, 13], [5, 14], [5, 15], [5, 16]], "lvl": 0, "names": ["F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16", "F17"]}, {"kind": "wire", "net": "ESP_IO0", "side": "B", "path": [[2, 13], [3, 12]], "lvl": 0, "names": ["C14", "D13"]}, {"kind": "wire", "net": "I2C_SDA", "side": "B", "path": [[9, 8], [11, 8]], "lvl": 0, "names": ["J9", "L9"]}, {"kind": "wire", "net": "I2S_BCLK", "side": "B", "path": [[9, 13], [11, 13]], "lvl": 0, "names": ["J14", "L14"]}, {"kind": "wire", "net": "3V3", "side": "B", "path": [[2, 15], [0, 16]], "lvl": 0, "names": ["C16", "A17"]}, {"kind": "wire", "net": "3V3", "side": "B", "path": [[0, 16], [0, 13]], "lvl": 0, "names": ["A17", "A14"]}, {"kind": "wire", "net": "I2C_SDA", "side": "B", "path": [[9, 8], [8, 10]], "lvl": 0, "names": ["J9", "I11"]}, {"kind": "wire", "net": "I2C_SCL", "side": "B", "path": [[9, 9], [8, 11]], "lvl": 0, "names": ["J10", "I12"]}, {"kind": "wire", "net": "3V3", "side": "B", "path": [[10, 15], [8, 13]], "lvl": 0, "names": ["K16", "I14"]}, {"kind": "wire", "net": "3V3", "side": "B", "path": [[8, 13], [8, 9]], "lvl": 0, "names": ["I14", "I10"]}, {"kind": "wire", "net": "3V3", "side": "B", "path": [[8, 8], [11, 7]], "lvl": 0, "names": ["I9", "L8"]}, {"kind": "wire", "net": "3V3", "side": "B", "path": [[11, 7], [11, 3]], "lvl": 0, "names": ["L8", "L4"]}, {"kind": "wire", "net": "3V3", "side": "B", "path": [[11, 7], [11, 11]], "lvl": 0, "names": ["L8", "L12"]}, {"kind": "wire", "net": "I2C_SDA", "side": "B", "path": [[11, 0], [7, 0]], "lvl": 0, "names": ["L1", "H1"]}, {"kind": "wire", "net": "I2C_SCL", "side": "B", "path": [[11, 1], [8, 0]], "lvl": 0, "names": ["L2", "I1"]}, {"kind": "wire", "net": "GATE", "side": "B", "path": [[5, 8], [2, 7]], "lvl": 0, "names": ["F9", "C8"]}, {"kind": "wire", "net": "MOT_N", "side": "B", "path": [[10, 13], [11, 16]], "lvl": 0, "names": ["K14", "L17"]}, {"kind": "wire", "net": "GND", "side": "B", "path": [[6, 0], [1, 0]], "lvl": 0, "names": ["G1", "B1"]}, {"kind": "wire", "net": "ESP_RX", "side": "B", "path": [[0, 10], [0, 15]], "lvl": 0, "names": ["A11", "A16"]}, {"kind": "wire", "net": "3V3", "side": "B", "path": [[3, 16], [10, 16]], "lvl": 0, "names": ["D17", "K17"]}, {"kind": "wire", "net": "I2C_SDA", "side": "B", "path": [[11, 8], [11, 0]], "lvl": 0, "names": ["L9", "L1"]}, {"kind": "wire", "net": "I2C_SCL", "side": "B", "path": [[11, 9], [11, 1]], "lvl": 0, "names": ["L10", "L2"]}, {"kind": "wire", "net": "5V", "side": "B", "path": [[6, 15], [1, 13]], "lvl": 0, "names": ["G16", "B14"]}, {"kind": "wire", "net": "LDR", "side": "B", "path": [[4, 0], [9, 3]], "lvl": 0, "names": ["E1", "J4"]}, {"kind": "wire", "net": "MOT_N", "side": "B", "path": [[11, 6], [10, 13]], "lvl": 0, "names": ["L7", "K14"]}, {"kind": "wire", "net": "5V", "side": "A", "path": [[1, 13], [1, 5]], "lvl": 0, "names": ["B14", "B6"]}, {"kind": "wire", "net": "SPK_N", "side": "B", "path": [[6, 8], [7, 16]], "lvl": 0, "names": ["G9", "H17"]}, {"kind": "wire", "net": "SPK_PWM", "side": "B", "path": [[9, 11], [4, 16]], "lvl": 0, "names": ["J12", "E17"]}, {"kind": "wire", "net": "VBAT_SENSE", "side": "B", "path": [[3, 1], [10, 4]], "lvl": 0, "names": ["D2", "K5"]}, {"kind": "wire", "net": "TOUCH_BACK", "side": "B", "path": [[2, 0], [2, 16]], "lvl": 0, "names": ["C1", "C17"]}, {"kind": "bridge", "net": "ESP_RST", "side": "B", "path": [[1, 8], [2, 8]], "lvl": 1, "names": ["A1", "B1"]}, {"kind": "bridge", "net": "I2C_SDA", "side": "B", "path": [[10, 8], [9, 8]], "lvl": 1, "names": ["J1", "I1"]}, {"kind": "bridge", "net": "ESP_TX", "side": "B", "path": [[1, 9], [2, 9]], "lvl": 1, "names": ["A2", "B2"]}, {"kind": "bridge", "net": "I2C_SCL", "side": "B", "path": [[10, 9], [9, 9]], "lvl": 1, "names": ["J2", "I2"]}, {"kind": "bridge", "net": "ESP_RX", "side": "B", "path": [[1, 10], [2, 10]], "lvl": 1, "names": ["A3", "B3"]}, {"kind": "bridge", "net": "TOUCH_HEAD", "side": "B", "path": [[10, 10], [9, 10]], "lvl": 1, "names": ["J3", "I3"]}, {"kind": "bridge", "net": "I2S_WS", "side": "B", "path": [[1, 11], [2, 11]], "lvl": 1, "names": ["A4", "B4"]}, {"kind": "bridge", "net": "SPK_PWM", "side": "B", "path": [[10, 11], [9, 11]], "lvl": 1, "names": ["J4", "I4"]}, {"kind": "bridge", "net": "I2S_DIN", "side": "B", "path": [[1, 12], [2, 12]], "lvl": 1, "names": ["A5", "B5"]}, {"kind": "bridge", "net": "MOT_PWM", "side": "B", "path": [[10, 12], [9, 12]], "lvl": 1, "names": ["J5", "I5"]}, {"kind": "bridge", "net": "ESP_IO0", "side": "B", "path": [[1, 13], [2, 13]], "lvl": 1, "names": ["A6", "B6"]}, {"kind": "bridge", "net": "I2S_BCLK", "side": "B", "path": [[10, 13], [9, 13]], "lvl": 1, "names": ["J6", "I6"]}, {"kind": "bridge", "net": "GND", "side": "B", "path": [[1, 14], [2, 14]], "lvl": 1, "names": ["A7", "B7"]}, {"kind": "bridge", "net": "GND", "side": "B", "path": [[10, 14], [9, 14]], "lvl": 1, "names": ["J7", "I7"]}, {"kind": "bridge", "net": "3V3", "side": "B", "path": [[1, 15], [2, 15]], "lvl": 1, "names": ["A8", "B8"]}, {"kind": "bridge", "net": "5V", "side": "B", "path": [[10, 15], [9, 15]], "lvl": 1, "names": ["J8", "I8"]}], "colors": {"GND": "#5c5f66", "3V3": "#e8a33c", "5V": "#d83b3b", "B+": "#b02a2a", "VBAT": "#ff6f61", "I2C_SDA": "#3d7be0", "I2C_SCL": "#26b6c9", "SPK_PWM": "#9b59d0", "GATE": "#b48ae6", "SPK_N": "#7a3fb0", "MOT_PWM": "#2fa36b", "BASE": "#6fd0a0", "MOT_N": "#1d7a4d", "VBAT_SENSE": "#ff9f8a", "LDR": "#f2d64b", "TOUCH_BACK": "#d6d63a", "TOUCH_HEAD": "#a3c93a", "I2S_BCLK": "#e06fb0", "I2S_WS": "#c94a8f", "I2S_DIN": "#f19ad0", "ESP_RST": "#8a8a8a", "ESP_TX": "#5f8fa8", "ESP_RX": "#7fb0c8", "ESP_IO0": "#a0a0a0"}, "steps": [{"title": "بُرش دو برد", "text": "از پرف‌بورد دو تکه ببُر: طبقه‌ی پایین، یک تکه‌ی 12 ستون × 17 ردیف سوراخ (30.5 × 43.2 میلی‌متر)؛ طبقه‌ی بالا، یک تکه‌ی 10 × 8 سوراخ (25.4 × 20.3 میلی‌متر). گوشه‌ی A1 هر کدام را روی هر دو رو با ماژیک علامت بزن: وقتی رو A جلوی توست و سمت دوربین ESP بالاست، A1 گوشه‌ی بالا‑چپ است. طبقه‌ی بالا روی طبقه‌ی پایین می‌نشیند و A1 آن درست بالای ⁦B9⁩ می‌افتد.", "refs": [], "conns": [], "side": null, "phase": "آماده‌سازی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سوکت‌های ESP", "text": "طبقه‌ی بالا: دو هدر مادگی ۱×۸ رو A، در ستون‌های A و J (ستون‌های کناری)، ردیف ۱ تا ۸. از رو B لحیم کن. بهتر است ESP را تویشان بگذاری و بعد لحیم کنی تا صاف بنشینند، بعد ESP را دربیاور.", "refs": ["U1"], "conns": [], "side": "A", "phase": "طبقه‌ی بالا", "modules": [], "solo": "U", "lvl": 1, "assemble": false}, {"title": "نری‌های رابط", "text": "طبقه‌ی بالا: دو هدر نری ۱×۸ در ستون‌های B و I (کنار سوکت‌ها، رو به داخل)، ردیف ۱ تا ۸. برعکسِ معمول: اول پلاستیک هر هدر را روی میز فشار بده تا تا سر پایه‌های کوتاه بالا برود (پایه‌ها از بالا هم‌سطح پلاستیک شوند). بعد پایه‌ها را از رو A رد کن تا پلاستیک رو A بنشیند و حدود ۷ میلی‌متر پایه از رو B بیرون بزند. برد را رو A روی میز بگذار و از رو B لحیم کن؛ یک هدر مادگی ۱×۸ یدکی روی پایه‌های بلند بزن تا موقع لحیم صاف و موازی بمانند.", "refs": ["X2"], "conns": [], "side": "A", "phase": "طبقه‌ی بالا", "modules": [], "solo": "U", "lvl": 1, "assemble": false}, {"title": "پل‌های لحیم طبقه‌ی بالا", "text": "طبقه‌ی بالا: رو B هر پایه‌ی سوکت ESP را با یک قطره لحیم به پایه‌ی نری کنارش وصل کن، ۱۶ پل: در هر ردیف A↔B و J↔I. پل‌ها نباید به ردیف بالا یا پایین بچسبند.", "refs": [], "conns": [74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89], "side": "B", "phase": "طبقه‌ی بالا", "modules": [], "solo": "U", "lvl": 1, "assemble": false}, {"title": "دیود D-MOT 1N4148", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦K=K16⁩، ⁦A=K14⁩. نوار دیود (کاتد) سمت پایه‌ی K.", "refs": ["D-MOT"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مقاومت R3 1k", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=K9⁩، ⁦2=K13⁩.", "refs": ["R3"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "ماسفت Q2 IRLZ44N", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦G=F9⁩، ⁦D=G9⁩، ⁦S=H9⁩. نوشته‌اش رو به خودت و پایه‌ها پایین بگیر: از چپ G، D، S. پایه‌ها را درست جایی که از بدنه بیرون می‌آیند ۹۰ درجه خم کن و بدنه را رو به جلو صاف روی برد بخوابان؛ نوشته رو به بالا و پشت فلزی رو به برد. پشت فلزی به Drain وصل است و زیرش چند سوراخ GND هست: قبل از گذاشتن، دو لایه چسب برق روی برد زیر بدنه بچسبان. اضافه‌ی پایه‌ها را بعد از لحیم از رو B ببُر؛ زبانه‌ی فلزی سوراخ‌دار را نبُر.", "refs": ["Q2"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "دیود D-SPK 1N5819", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦K=G17⁩، ⁦A=H17⁩. ایستاده (سنجاقی): بدنه روی سوراخ ⁦G17⁩ و پایه‌ی بالایی برمی‌گردد به ⁦H17⁩. نوار دیود (کاتد) سمت پایه‌ی K.", "refs": ["D-SPK"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "خازن عدسی CAP2 10nF", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=B14⁩، ⁦2=B16⁩. خازن عدسی ۱۰ نانو (کد 103)؛ جهت ندارد.", "refs": ["CAP2"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "ترانزیستور Q1 2N3904", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦E=J7⁩، ⁦B=K7⁩، ⁦C=L7⁩. سمت صاف ترانزیستور رو به همان سمتی که در مدل می‌بینی؛ E و B و C را چک کن.", "refs": ["Q1"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مقاومت R1 100R", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=E17⁩، ⁦2=F17⁩. ایستاده (سنجاقی): بدنه روی سوراخ ⁦E17⁩ و پایه‌ی بالایی برمی‌گردد به ⁦F17⁩.", "refs": ["R1"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مقاومت R2 10k", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=C8⁩، ⁦2=D8⁩. ایستاده (سنجاقی): بدنه روی سوراخ ⁦C8⁩ و پایه‌ی بالایی برمی‌گردد به ⁦D8⁩.", "refs": ["R2"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مقاومت R4 10k", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=J4⁩، ⁦2=J5⁩. ایستاده (سنجاقی): بدنه روی سوراخ ⁦J4⁩ و پایه‌ی بالایی برمی‌گردد به ⁦J5⁩.", "refs": ["R4"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مقاومت R5 100k", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=C2⁩، ⁦2=D2⁩. ایستاده (سنجاقی): بدنه روی سوراخ ⁦C2⁩ و پایه‌ی بالایی برمی‌گردد به ⁦D2⁩.", "refs": ["R5"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مقاومت R6 100k", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=K5⁩، ⁦2=K6⁩. ایستاده (سنجاقی): بدنه روی سوراخ ⁦K5⁩ و پایه‌ی بالایی برمی‌گردد به ⁦K6⁩.", "refs": ["R6"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مقاومت R7 10k", "text": "طبقه‌ی پایین: رو A بگذار، از رو B لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=A16⁩، ⁦2=A17⁩. ایستاده (سنجاقی): بدنه روی سوراخ ⁦A16⁩ و پایه‌ی بالایی برمی‌گردد به ⁦A17⁩. مقاومت بالاکش RX: وقتی برد پروگرام وصل نیست، پایه‌ی RX را بالا نگه می‌دارد.", "refs": ["R7"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "دکمه SW1 BOOT", "text": "طبقه‌ی پایین: رو B (زیر برد) بگذار، از رو A لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=D13⁩، ⁦2=G13⁩، ⁦3=D15⁩، ⁦4=G15⁩. پایه‌ها ۶٫۵×۴٫۵ میلی‌متر است و سوراخ‌ها ۷٫۶×۵٫۱؛ پایه‌ها را کمی باز کن تا جا برود.", "refs": ["SW1"], "conns": [], "side": "B", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "دکمه SW2 RESET", "text": "طبقه‌ی پایین: رو B (زیر برد) بگذار، از رو A لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=D10⁩، ⁦2=G10⁩، ⁦3=D12⁩، ⁦4=G12⁩. پایه‌ها ۶٫۵×۴٫۵ میلی‌متر است و سوراخ‌ها ۷٫۶×۵٫۱؛ پایه‌ها را کمی باز کن تا جا برود.", "refs": ["SW2"], "conns": [], "side": "B", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "LDR LDR1 LDR", "text": "طبقه‌ی پایین: رو B (زیر برد) بگذار، از رو A لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦1=K3⁩، ⁦2=K4⁩. سرش را حدود ۴ میلی‌متر بالاتر از برد نگه دار.", "refs": ["LDR1"], "conns": [], "side": "B", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "خازن CAP 470uF", "text": "طبقه‌ی پایین: رو B (زیر برد) بگذار، از رو A لحیم کن و پایه‌ها را کوتاه کن. پایه‌ها: ⁦+=D4⁩، ⁦-=D6⁩. پایه‌ی بلند (+) در سوراخ +.", "refs": ["CAP"], "conns": [], "side": "B", "phase": "طبقه‌ی پایین · قطعه‌ها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سوکت‌های رابط", "text": "طبقه‌ی پایین: دو هدر مادگی ۱×۸ رو A، در ستون‌های C و J، ردیف 9 تا 16 (هفت ستون فاصله). طبقه‌ی بالا را قالب کن: دو هدر مادگی را روی نری‌های آن بزن، پایه‌هایشان را در این سوراخ‌ها بگذار (ستون A طبقه‌ی بالا بالای ستون B) و از رو B لحیم کن. بعد طبقه‌ی بالا را بیرون بکش. این‌طوری دو طبقه دقیقاً روی هم جا می‌افتند.", "refs": ["X1"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · هدرها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سوکت ADS1115", "text": "طبقه‌ی پایین: هدر مادگی ۱×۱۰ رو A، از ⁦B1 تا K1⁩. از رو B لحیم کن. خود ماژول را هنوز نگذار — زیرش قطعه هست.", "refs": ["M1"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · هدرها", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦D8 → D7 → D6⁩.", "refs": [], "conns": [18], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦J7 → J6 → J5⁩.", "refs": [], "conns": [19], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦J6 → K6⁩.", "refs": [], "conns": [20], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم 3V3 رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦L4 → L3 → K3⁩.", "refs": [], "conns": [27], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم BASE رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦K7 → K8 → K9⁩.", "refs": [], "conns": [31], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦H13 → H12 → G12⁩.", "refs": [], "conns": [33], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦D7 → C7 → B7 → A7⁩.", "refs": [], "conns": [34], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦H12 → H11 → H10 → H9⁩.", "refs": [], "conns": [37], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم VBAT رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦B2 → B3 → B4 → A4⁩.", "refs": [], "conns": [42], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم 5V رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦A6 → B6 → C6 → C5 → D5 → D4⁩.", "refs": [], "conns": [43], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GATE رو A", "text": "طبقه‌ی پایین: روی A یک مسیر لحیم (یا سیم لخت) بکش: ⁦F9 → F10 → F11 → F12 → F13 → F14 → F15 → F16 → F17⁩.", "refs": [], "conns": [44], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 5V رو A", "text": "طبقه‌ی پایین: روی A یک سیم نازک روکش‌دار از ⁦B14⁩ به ⁦B6⁩.", "refs": [], "conns": [69], "side": "A", "phase": "طبقه‌ی پایین · اتصال‌های رو A", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "ماژول BMI160", "text": "طبقه‌ی پایین: ماژول را رو به بالا (قطعه‌هایش بیرون) طوری بگذار که پایه‌ی ⁦VIN⁩ در ⁦I15⁩ و ⁦SAO⁩ در ⁦I9⁩ بیفتد؛ بدنه‌اش چپِ ردیف پایه‌ها (در نمای رو A) می‌افتد. اگر با ماژول تو جور درنمی‌آید (بدنه سمت دیگر می‌افتد)، لحیم نکن و خبرم کن. پایه‌های هدرش را از رو A در سوراخ‌ها بگذار و از رو B لحیم کن (برای همیشه). این کار قبل از اتصال‌های رو B است، چون چند مسیر به پایه‌هایش می‌رسد.", "refs": ["M2"], "conns": [], "side": "A", "phase": "طبقه‌ی پایین · ماژول‌ها", "modules": ["M2"], "solo": null, "lvl": 0, "assemble": false}, {"title": "پل‌های لحیم رو B", "text": "طبقه‌ی پایین: این 15 جفت سوراخ کنار هم را روی B با یک قطره لحیم (یا یک تکه پایه‌ی بریده‌شده) به هم وصل کن: ⁦C15‑D15⁩، ⁦B16‑B17⁩، ⁦A8‑A7⁩، ⁦A8‑A9⁩، ⁦K6‑L6⁩، ⁦L6‑L5⁩، ⁦K17‑K16⁩، ⁦I10‑I9⁩، ⁦J13‑K13⁩، ⁦J16‑J17⁩، ⁦D1‑D2⁩، ⁦J4‑K4⁩، ⁦H17‑I17⁩، ⁦A4‑A5⁩، ⁦A2‑A3⁩.", "refs": [], "conns": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦C15 → B15 → B16⁩.", "refs": [], "conns": [15], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦B15 → A15⁩.", "refs": [], "conns": [16], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦J15 → K15 → L15⁩.", "refs": [], "conns": [17], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم ESP_RST رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦C9 → D9 → D10⁩.", "refs": [], "conns": [21], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم ESP_TX رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦C10 → B10 → A10⁩.", "refs": [], "conns": [22], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم ESP_RX رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦C11 → B11 → A11⁩.", "refs": [], "conns": [23], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم I2S_WS رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦C12 → B12 → A12⁩.", "refs": [], "conns": [24], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم I2S_DIN رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦C13 → B13 → A13⁩.", "refs": [], "conns": [25], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦C16 → D16 → D17⁩.", "refs": [], "conns": [26], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦K3 → K2 → K1⁩.", "refs": [], "conns": [28], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم I2C_SCL رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦J10 → K10 → L10⁩.", "refs": [], "conns": [29], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم TOUCH_HEAD رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦J11 → K11 → L11⁩.", "refs": [], "conns": [30], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦G15 → H15 → H14 → H13 → I13⁩.", "refs": [], "conns": [32], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦J1 → J2 → I2 → H2 → G2 → G1⁩.", "refs": [], "conns": [35], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم 5V رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦J16 → I16 → H16 → G16 → G17⁩.", "refs": [], "conns": [36], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦H9 → H8 → G8 → F8 → E8 → D8⁩.", "refs": [], "conns": [38], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦H8 → I8 → J8 → J7⁩.", "refs": [], "conns": [39], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم GND رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦J5 → I5 → I4 → I3 → I2⁩.", "refs": [], "conns": [40], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "مسیر لحیم VBAT رو B", "text": "طبقه‌ی پایین: روی B یک مسیر لحیم (یا سیم لخت) بکش: ⁦C2 → B2⁩.", "refs": [], "conns": [41], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم ESP_IO0 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦C14⁩ به ⁦D13⁩.", "refs": [], "conns": [45], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم I2C_SDA رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦J9⁩ به ⁦L9⁩.", "refs": [], "conns": [46], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم I2S_BCLK رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦J14⁩ به ⁦L14⁩.", "refs": [], "conns": [47], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦C16⁩ به ⁦A17⁩.", "refs": [], "conns": [48], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦A17⁩ به ⁦A14⁩.", "refs": [], "conns": [49], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم I2C_SDA رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦J9⁩ به ⁦I11⁩.", "refs": [], "conns": [50], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم I2C_SCL رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦J10⁩ به ⁦I12⁩.", "refs": [], "conns": [51], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦K16⁩ به ⁦I14⁩.", "refs": [], "conns": [52], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦I14⁩ به ⁦I10⁩.", "refs": [], "conns": [53], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦I9⁩ به ⁦L8⁩.", "refs": [], "conns": [54], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦L8⁩ به ⁦L4⁩.", "refs": [], "conns": [55], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦L8⁩ به ⁦L12⁩.", "refs": [], "conns": [56], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم I2C_SDA رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦L1⁩ به ⁦H1⁩.", "refs": [], "conns": [57], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم I2C_SCL رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦L2⁩ به ⁦I1⁩.", "refs": [], "conns": [58], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم GATE رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦F9⁩ به ⁦C8⁩.", "refs": [], "conns": [59], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم MOT_N رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦K14⁩ به ⁦L17⁩.", "refs": [], "conns": [60], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم GND رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦G1⁩ به ⁦B1⁩.", "refs": [], "conns": [61], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم ESP_RX رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦A11⁩ به ⁦A16⁩.", "refs": [], "conns": [62], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 3V3 رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦D17⁩ به ⁦K17⁩.", "refs": [], "conns": [63], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم I2C_SDA رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦L9⁩ به ⁦L1⁩.", "refs": [], "conns": [64], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم I2C_SCL رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦L10⁩ به ⁦L2⁩.", "refs": [], "conns": [65], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم 5V رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦G16⁩ به ⁦B14⁩.", "refs": [], "conns": [66], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم LDR رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦E1⁩ به ⁦J4⁩.", "refs": [], "conns": [67], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم MOT_N رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦L7⁩ به ⁦K14⁩.", "refs": [], "conns": [68], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم SPK_N رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦G9⁩ به ⁦H17⁩.", "refs": [], "conns": [70], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم SPK_PWM رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦J12⁩ به ⁦E17⁩.", "refs": [], "conns": [71], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم VBAT_SENSE رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦D2⁩ به ⁦K5⁩.", "refs": [], "conns": [72], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم TOUCH_BACK رو B", "text": "طبقه‌ی پایین: روی B یک سیم نازک روکش‌دار از ⁦C1⁩ به ⁦C17⁩.", "refs": [], "conns": [73], "side": "B", "phase": "طبقه‌ی پایین · اتصال‌های رو B", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "ماژول ADS1115", "text": "طبقه‌ی پایین: ماژول را در سوکتش رو به بالا (قطعه‌هایش بیرون) طوری بگذار که پایه‌ی ⁦VDD⁩ در ⁦K1⁩ و ⁦A3⁩ در ⁦B1⁩ بیفتد؛ بدنه‌اش پایینِ ردیف پایه‌ها (در نمای رو A) می‌افتد. اگر با ماژول تو جور درنمی‌آید (بدنه سمت دیگر می‌افتد)، لحیم نکن و خبرم کن.", "refs": [], "conns": [], "side": "A", "phase": "ماژول‌ها", "modules": ["M1"], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های POWER", "text": "طبقه‌ی پایین: ⁦BAT+ → A2⁩، ⁦SW-a → A3⁩، ⁦SW-b → A4⁩، ⁦BOOST IN+ → A5⁩، ⁦BOOST OUT+ → A6⁩، ⁦GND → A7⁩، ⁦GND → A8⁩. ⁦BAT+⁩ از ⁦OUT+⁩ شارژر می‌آید. کلید کشویی: پایه‌ی وسط به SW-b و یکی از پایه‌های کناری به SW-a (پایه‌ی سوم آزاد). ⁦BOOST IN+⁩ به ورودی + برد MT3608 و ⁦BOOST OUT+⁩ به خروجی + آن. منفی شارژر و منفی‌های MT3608 به دو پد GND.", "refs": ["J1", "J2", "J3", "J4", "J5", "J6", "J7"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های SPEAKER", "text": "طبقه‌ی پایین: ⁦SPK+ → J17⁩، ⁦SPK- → I17⁩. مثبت اسپیکر به ⁦SPK+⁩ (پنج ولت) و منفی‌اش به ⁦SPK-⁩.", "refs": ["J8", "J9"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های MOTOR", "text": "طبقه‌ی پایین: ⁦M+ → K17⁩، ⁦M- → L17⁩. سیم قرمز موتور به ⁦M+⁩ و آبی/مشکی به ⁦M-⁩.", "refs": ["J10", "J11"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های PROG", "text": "طبقه‌ی پایین: ⁦TX → A10⁩، ⁦RX → A11⁩، ⁦GND → A9⁩. برای پروگرام: TX برد به RX مبدل USB، RX برد به TX مبدل، و GND مشترک. برای بوت، BOOT را نگه دار و RESET را بزن.", "refs": ["J12", "J13", "J14"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های OLED", "text": "طبقه‌ی پایین: ⁦GND → L5⁩، ⁦VCC → L4⁩، ⁦SCL → L2⁩، ⁦SDA → L1⁩.", "refs": ["J15", "J16", "J17", "J18"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های DS3231", "text": "طبقه‌ی پایین: ⁦GND → L6⁩، ⁦VCC → L8⁩، ⁦SDA → L9⁩، ⁦SCL → L10⁩.", "refs": ["J19", "J20", "J21", "J22"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های MIC", "text": "طبقه‌ی پایین: ⁦GND → A15⁩، ⁦VDD → A14⁩، ⁦SD → A13⁩، ⁦SCK → L14⁩، ⁦WS → A12⁩. پایه‌ی L/R میکروفون را همان‌جا روی خود ماژول به GND وصل کن.", "refs": ["J23", "J24", "J25", "J26", "J27"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های TOUCH HEAD", "text": "طبقه‌ی پایین: ⁦GND → L15⁩، ⁦VCC → L12⁩، ⁦OUT → L11⁩.", "refs": ["J28", "J29", "J30"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سیم‌های TOUCH BACK", "text": "طبقه‌ی پایین: ⁦GND → B17⁩، ⁦VCC → D17⁩، ⁦OUT → C17⁩.", "refs": ["J31", "J32", "J33"], "conns": [], "side": "B", "phase": "سیم‌های بیرونی", "modules": [], "solo": null, "lvl": 0, "assemble": false}, {"title": "سوار کردن طبقه‌ها", "text": "قبل از سوار کردن، با مولتی‌متر روی هر دو برد بین 3V3، 5V و GND اتصال کوتاه نباشد. بعد نری‌های طبقه‌ی بالا را در سوکت‌های رابط طبقه‌ی پایین فرو کن؛ ستون A آن بالای ستون B طبقه‌ی پایین است و سمت ردیف ۱ هر دو یکی است.", "refs": [], "conns": [], "side": "A", "phase": "پایان", "modules": [], "solo": null, "lvl": 1, "assemble": true}, {"title": "ESP را جا بزن", "text": "ESP32-S3-CAM را در سوکت‌های طبقه‌ی بالا بگذار، دوربین سمت ردیف ۱. یک بار دیگر بین 3V3، 5V و GND را چک کن.", "refs": [], "conns": [], "side": "A", "phase": "پایان", "modules": ["U1"], "solo": null, "lvl": 0, "assemble": false}], "errors": [], "cost": 402.5, "upper": {"x0": 1, "y0": 8, "W": 10, "H": 8, "gap": 8.5}};
+const INFO_HTML = "<h3>اندازه</h3>\nطبقه‌ی پایین: <span class='ltr'>12 × 17</span> سوراخ = <span class='ltr'>30.5 × 43.2 mm</span>؛ طبقه‌ی بالا: <span class='ltr'>10 × 8</span> سوراخ = <span class='ltr'>25.4 × 20.3 mm</span> (ESP خودش ۲۷ × ۴۰٫۵ است و از دو طرف بیرون می‌زند). طبقه‌ی بالا <span class='ltr'>8.5 mm</span> بالاتر از طبقه‌ی پایین است (ارتفاع سوکت مادگی). بلندترین چیز بالای طبقه‌ی پایین: لنز دوربین، حدود <span class='ltr'>25 mm</span>؛ زیر آن: حدود <span class='ltr'>13 mm</span>. ضخامت کل حدود <span class='ltr'>40 mm</span>.\n<h3>جهت و نام سوراخ‌ها</h3>\nهر برد نام‌گذاری خودش را دارد: ستون‌ها از A و ردیف‌ها از ۱. رو A رویی است که قطعه‌ها رویش می‌نشینند؛ وقتی رو A جلوی توست و سمت دوربین ESP بالاست، A1 گوشه‌ی بالا‑چپ است. وقتی برد را چپ‑راست برمی‌گردانی (رو B)، A1 بالا‑راست می‌افتد. A1 طبقه‌ی بالا درست بالای B9 طبقه‌ی پایین است.\n<h3>اتصال‌ها</h3>\nطبقه‌ی پایین: 15 پل لحیم، 30 مسیر لحیم و 29 سیم نازک روکش‌دار. طبقه‌ی بالا: 16 پل لحیم. رنگ هر اتصال رنگ شبکه‌اش است؛ روی هر چیزی بزن تا کل شبکه‌اش روشن شود.\n<div class='legend'><span><i style='background:#e8a33c'></i>3V3</span><span><i style='background:#d83b3b'></i>5V</span><span><i style='background:#b02a2a'></i>B+</span><span><i style='background:#6fd0a0'></i>BASE</span><span><i style='background:#a0a0a0'></i>ESP_IO0</span><span><i style='background:#8a8a8a'></i>ESP_RST</span><span><i style='background:#7fb0c8'></i>ESP_RX</span><span><i style='background:#5f8fa8'></i>ESP_TX</span><span><i style='background:#b48ae6'></i>GATE</span><span><i style='background:#5c5f66'></i>GND</span><span><i style='background:#26b6c9'></i>I2C_SCL</span><span><i style='background:#3d7be0'></i>I2C_SDA</span><span><i style='background:#e06fb0'></i>I2S_BCLK</span><span><i style='background:#f19ad0'></i>I2S_DIN</span><span><i style='background:#c94a8f'></i>I2S_WS</span><span><i style='background:#f2d64b'></i>LDR</span><span><i style='background:#1d7a4d'></i>MOT_N</span><span><i style='background:#2fa36b'></i>MOT_PWM</span><span><i style='background:#7a3fb0'></i>SPK_N</span><span><i style='background:#9b59d0'></i>SPK_PWM</span><span><i style='background:#d6d63a'></i>TOUCH_BACK</span><span><i style='background:#a3c93a'></i>TOUCH_HEAD</span><span><i style='background:#ff6f61'></i>VBAT</span><span><i style='background:#ff9f8a'></i>VBAT_SENSE</span></div>\n<h3>قطعه‌ها</h3><table>\n<tr><td class='ltr'>X1</td><td>سوکت‌های طبقه‌ی پایین (به نری‌های طبقه‌ی بالا)</td><td>پایین · رو A</td><td class='ltr'>RST=C9 TX=C10 RX=C11 IO19=C12 IO20=C13 IO0=C14 GND=C15 3V3=C16 IO41=J9 IO40=J10 IO39=J11 IO38=J12 IO47=J13 IO14=J14 GND2=J15 VCC=J16</td></tr>\n<tr><td class='ltr'>M1</td><td>ADS1115</td><td>پایین · رو A</td><td class='ltr'>A3=B1 A2=C1 A1=D1 A0=E1 ALRT=F1 ADDR=G1 SDA=H1 SCL=I1 GND=J1 VDD=K1</td></tr>\n<tr><td class='ltr'>CAP</td><td>470uF</td><td>پایین · رو B</td><td class='ltr'>+=D4 -=D6</td></tr>\n<tr><td class='ltr'>Q2</td><td>IRLZ44N</td><td>پایین · رو A</td><td class='ltr'>G=F9 D=G9 S=H9</td></tr>\n<tr><td class='ltr'>M2</td><td>BMI160</td><td>پایین · رو A</td><td class='ltr'>SAO=I9 CS=I10 SDA=I11 SCL=I12 GND=I13 3V3=I14 VIN=I15</td></tr>\n<tr><td class='ltr'>SW1</td><td>BOOT</td><td>پایین · رو B</td><td class='ltr'>1=D13 2=G13 3=D15 4=G15</td></tr>\n<tr><td class='ltr'>SW2</td><td>RESET</td><td>پایین · رو B</td><td class='ltr'>1=D10 2=G10 3=D12 4=G12</td></tr>\n<tr><td class='ltr'>LDR1</td><td>LDR</td><td>پایین · رو B</td><td class='ltr'>1=K3 2=K4</td></tr>\n<tr><td class='ltr'>D-SPK</td><td>1N5819</td><td>پایین · رو A</td><td class='ltr'>K=G17 A=H17</td></tr>\n<tr><td class='ltr'>Q1</td><td>2N3904</td><td>پایین · رو A</td><td class='ltr'>E=J7 B=K7 C=L7</td></tr>\n<tr><td class='ltr'>D-MOT</td><td>1N4148</td><td>پایین · رو A</td><td class='ltr'>K=K16 A=K14</td></tr>\n<tr><td class='ltr'>CAP2</td><td>10nF</td><td>پایین · رو A</td><td class='ltr'>1=B14 2=B16</td></tr>\n<tr><td class='ltr'>R1</td><td>R 100R</td><td>پایین · رو A</td><td class='ltr'>1=E17 2=F17</td></tr>\n<tr><td class='ltr'>R2</td><td>R 10k</td><td>پایین · رو A</td><td class='ltr'>1=C8 2=D8</td></tr>\n<tr><td class='ltr'>R3</td><td>R 1k</td><td>پایین · رو A</td><td class='ltr'>1=K9 2=K13</td></tr>\n<tr><td class='ltr'>R4</td><td>R 10k</td><td>پایین · رو A</td><td class='ltr'>1=J4 2=J5</td></tr>\n<tr><td class='ltr'>R5</td><td>R 100k</td><td>پایین · رو A</td><td class='ltr'>1=C2 2=D2</td></tr>\n<tr><td class='ltr'>R6</td><td>R 100k</td><td>پایین · رو A</td><td class='ltr'>1=K5 2=K6</td></tr>\n<tr><td class='ltr'>R7</td><td>R 10k</td><td>پایین · رو A</td><td class='ltr'>1=A16 2=A17</td></tr>\n<tr><td class='ltr'>U1</td><td>ESP32-S3-CAM (HW-679)</td><td>بالا · رو A</td><td class='ltr'>RST=A1 TX=A2 RX=A3 IO19=A4 IO20=A5 IO0=A6 GND=A7 3V3=A8 IO41=J1 IO40=J2 IO39=J3 IO38=J4 IO47=J5 IO14=J6 GND2=J7 VCC=J8</td></tr>\n<tr><td class='ltr'>X2</td><td>هدر نری ۱×۸ (پایه‌ی بلند رو به پایین)</td><td>بالا · رو A</td><td class='ltr'>RST=B1 TX=B2 RX=B3 IO19=B4 IO20=B5 IO0=B6 GND=B7 3V3=B8 IO41=I1 IO40=I2 IO39=I3 IO38=I4 IO47=I5 IO14=I6 GND2=I7 VCC=I8</td></tr>\n</table>\n<h3>پدهای سیم بیرونی (طبقه‌ی پایین)</h3><table><tr><th>ماژول</th><th>پایه</th><th>سوراخ</th><th>شبکه</th></tr>\n<tr><td>POWER</td><td class='ltr'>BAT+</td><td class='ltr'>A2</td><td class='ltr'>B+</td></tr>\n<tr><td>POWER</td><td class='ltr'>SW-a</td><td class='ltr'>A3</td><td class='ltr'>B+</td></tr>\n<tr><td>POWER</td><td class='ltr'>SW-b</td><td class='ltr'>A4</td><td class='ltr'>VBAT</td></tr>\n<tr><td>POWER</td><td class='ltr'>BOOST IN+</td><td class='ltr'>A5</td><td class='ltr'>VBAT</td></tr>\n<tr><td>POWER</td><td class='ltr'>BOOST OUT+</td><td class='ltr'>A6</td><td class='ltr'>5V</td></tr>\n<tr><td>POWER</td><td class='ltr'>GND</td><td class='ltr'>A7</td><td class='ltr'>GND</td></tr>\n<tr><td>POWER</td><td class='ltr'>GND</td><td class='ltr'>A8</td><td class='ltr'>GND</td></tr>\n<tr><td>SPEAKER</td><td class='ltr'>SPK+</td><td class='ltr'>J17</td><td class='ltr'>5V</td></tr>\n<tr><td>SPEAKER</td><td class='ltr'>SPK-</td><td class='ltr'>I17</td><td class='ltr'>SPK_N</td></tr>\n<tr><td>MOTOR</td><td class='ltr'>M+</td><td class='ltr'>K17</td><td class='ltr'>3V3</td></tr>\n<tr><td>MOTOR</td><td class='ltr'>M-</td><td class='ltr'>L17</td><td class='ltr'>MOT_N</td></tr>\n<tr><td>PROG</td><td class='ltr'>TX</td><td class='ltr'>A10</td><td class='ltr'>ESP_TX</td></tr>\n<tr><td>PROG</td><td class='ltr'>RX</td><td class='ltr'>A11</td><td class='ltr'>ESP_RX</td></tr>\n<tr><td>PROG</td><td class='ltr'>GND</td><td class='ltr'>A9</td><td class='ltr'>GND</td></tr>\n<tr><td>OLED</td><td class='ltr'>GND</td><td class='ltr'>L5</td><td class='ltr'>GND</td></tr>\n<tr><td>OLED</td><td class='ltr'>VCC</td><td class='ltr'>L4</td><td class='ltr'>3V3</td></tr>\n<tr><td>OLED</td><td class='ltr'>SCL</td><td class='ltr'>L2</td><td class='ltr'>I2C_SCL</td></tr>\n<tr><td>OLED</td><td class='ltr'>SDA</td><td class='ltr'>L1</td><td class='ltr'>I2C_SDA</td></tr>\n<tr><td>DS3231</td><td class='ltr'>GND</td><td class='ltr'>L6</td><td class='ltr'>GND</td></tr>\n<tr><td>DS3231</td><td class='ltr'>VCC</td><td class='ltr'>L8</td><td class='ltr'>3V3</td></tr>\n<tr><td>DS3231</td><td class='ltr'>SDA</td><td class='ltr'>L9</td><td class='ltr'>I2C_SDA</td></tr>\n<tr><td>DS3231</td><td class='ltr'>SCL</td><td class='ltr'>L10</td><td class='ltr'>I2C_SCL</td></tr>\n<tr><td>MIC</td><td class='ltr'>GND</td><td class='ltr'>A15</td><td class='ltr'>GND</td></tr>\n<tr><td>MIC</td><td class='ltr'>VDD</td><td class='ltr'>A14</td><td class='ltr'>3V3</td></tr>\n<tr><td>MIC</td><td class='ltr'>SD</td><td class='ltr'>A13</td><td class='ltr'>I2S_DIN</td></tr>\n<tr><td>MIC</td><td class='ltr'>SCK</td><td class='ltr'>L14</td><td class='ltr'>I2S_BCLK</td></tr>\n<tr><td>MIC</td><td class='ltr'>WS</td><td class='ltr'>A12</td><td class='ltr'>I2S_WS</td></tr>\n<tr><td>TOUCH HEAD</td><td class='ltr'>GND</td><td class='ltr'>L15</td><td class='ltr'>GND</td></tr>\n<tr><td>TOUCH HEAD</td><td class='ltr'>VCC</td><td class='ltr'>L12</td><td class='ltr'>3V3</td></tr>\n<tr><td>TOUCH HEAD</td><td class='ltr'>OUT</td><td class='ltr'>L11</td><td class='ltr'>TOUCH_HEAD</td></tr>\n<tr><td>TOUCH BACK</td><td class='ltr'>GND</td><td class='ltr'>B17</td><td class='ltr'>GND</td></tr>\n<tr><td>TOUCH BACK</td><td class='ltr'>VCC</td><td class='ltr'>D17</td><td class='ltr'>3V3</td></tr>\n<tr><td>TOUCH BACK</td><td class='ltr'>OUT</td><td class='ltr'>C17</td><td class='ltr'>TOUCH_BACK</td></tr>\n</table>\n<h3>دو طبقه چطور به هم وصل می‌شوند</h3>\n<ul>\n<li>طبقه‌ی بالا فقط سوکت‌های ESP را دارد. کنار هر سوکت (رو به داخل) یک هدر نری ۱×۸ است که پایه‌ی بلندش از زیر بیرون می‌زند؛ زیر برد، هر پایه‌ی سوکت با یک پل لحیم به پایه‌ی نری کنارش وصل است (۱۶ پل).</li>\n<li>نری‌ها در دو سوکت مادگی ۱×۸ روی طبقه‌ی پایین فرو می‌روند. یعنی همه‌ی ۱۶ پین ESP بدون سیم به طبقه‌ی پایین می‌رسند و دو طبقه هر وقت خواستی از هم جدا می‌شوند.</li>\n<li>هدر مادگی پایه‌بلند لازم نیست؛ هدر مادگی و نری معمولی کافی است.</li>\n</ul>\n<h3>اندازه‌ها از کجا آمده</h3>\n<table>\n<tr><td>ESP32-S3-CAM (HW-679)</td><td>۲۷ × ۴۰٫۵ میلی‌متر، دو ردیف ۸تایی با فاصله‌ی ۰٫۹ اینچ (۹ سوراخ) — همان قالب ESP32-CAM</td></tr>\n<tr><td>ADS1115 (ماژول آبی)</td><td>۲۸٫۳ × ۱۸ میلی‌متر، ۱۰ پین روی لبه‌ی بلند</td></tr>\n<tr><td>GY-BMI160</td><td>۱۳ × ۱۸ میلی‌متر، ۷ پین</td></tr>\n<tr><td>هدر مادگی</td><td>۸٫۵ میلی‌متر ارتفاع؛ هدر نری ماژول‌ها ۲٫۵ میلی‌متر پلاستیک</td></tr>\n<tr><td>IRLZ44N</td><td>TO-220: ۱۰٫۴ × ۴٫۵، طول با زبانه ۱۵٫۹ میلی‌متر</td></tr>\n<tr><td>2N3904</td><td>TO-92</td></tr>\n<tr><td>دکمه‌ی ۶×۶×۶</td><td>پایه‌ها ۶٫۵ × ۴٫۵ میلی‌متر ← روی برد ۳ × ۲ گام، پایه‌ها کمی باز می‌شوند</td></tr>\n<tr><td>خازن ۴۷۰µF</td><td>فرض: قطر ۱۰، ارتفاع ۱۳ میلی‌متر، فاصله‌ی پایه ۵ میلی‌متر</td></tr>\n</table>\n<h3>فرض‌هایی که با یک نگاه (بدون باز کردن) چک کن</h3>\n<ol>\n<li>ADS1115 و BMI160: از رو (قطعه‌ها بالا) نگاه کن، ردیف پایه‌ها پایین و نوشته‌ها خوانا. پایه‌ی اول (VDD روی ADS، VIN روی BMI) سمت چپ است؟ طراحی با همین فرض است.</li>\n<li>BMI160 تو ۷ پین دارد به ترتیب VIN، 3V3، GND، SCL، SDA، CS، SAO (روی خود ماژول نوشته).</li>\n<li>روی ESP، پین‌ها سمت مقابل دوربین‌اند و ردیف آخر (3V3 و 5V) حدود ۳ تا ۴ میلی‌متر با لبه‌ی برد ESP فاصله دارد.</li>\n<li>خازن ۴۷۰ میکروفاراد تو حدود ۱۰ میلی‌متر قطر و ۱۳ میلی‌متر ارتفاع دارد.</li>\n</ol>\n<h3>تغذیه</h3>\n<ul>\n<li>باتری → TP4056 با محافظ (B+ / B−) → OUT+ به کلید کشویی → MT3608 → پد BOOST OUT+. MT3608 را قبل از وصل کردن، بدون بار، روی حدود ۴٫۲ ولت تنظیم کن (۴ تا ۵ ولت درست است).</li>\n<li>خازن‌های بیرون برد: یک ۴۷۰µF روی ورودی MT3608 (IN+ / IN−) و یک ۱۰nF روی خروجی‌اش؛ یک ۱۰nF هم مستقیم روی پایه‌های VDD و GND خود میکروفون.</li>\n<li>روی برد: ۴۷۰µF (CAP) و ۱۰nF (CAP2) روی خط 5V، و ۱۰k (R7) از RX به 3V3 تا وقتی برد پروگرام وصل نیست RX معلق نماند.</li>\n<li>برد پروگرام فقط وقتی به پدهای PROG وصل باشد که لپ‌تاپ هم به آن وصل است؛ و فقط TX، RX و GND (نه 5V یا 3V3 آن).</li>\n<li>موتور ویبره روی 3V3 می‌ماند (موتورهای سکه‌ای ۳ ولتی‌اند)؛ مثبت اسپیکر روی خط 5V.</li>\n</ul>\n<h3>نکته‌ها</h3>\n<ul>\n<li>همه‌ی لحیم‌کاری طبقه‌ی پایین رو B است. فقط دکمه‌ها، LDR و خازن بزرگ زیر برد (رو B) می‌نشینند: دکمه‌ها باید از بیرون فشار داده شوند، LDR باید نور ببیند و خازن جای دیگری جا نمی‌شود.</li>\n<li>ADS1115 روی سوکت مادگی بالا می‌ایستد و چند قطعه‌ی کوتاه زیرش است؛ برای همین سوکتش زود لحیم می‌شود ولی خود ماژول آخر کار.</li>\n<li>زیر طبقه‌ی بالا فقط قطعه‌های کوتاه‌تر از ۷ میلی‌متر هست.</li>\n<li>IRLZ44N خوابیده روی برد است: نوشته رو به بالا، پشت فلزی‌اش (Drain) رو به برد. زیرش سوراخ‌های GND هست، پس زیر بدنه دو لایه چسب برق لازم است.</li>\n<li>اگر جهت BMI نسبت به الان (روی بردبورد) فرق کرد و کج کردن ربات چشم‌ها را برعکس برد، بگو تا محورها را در کد عوض کنم.</li>\n<li>قبل از وصل کردن باتری، با مولتی‌متر بین GND و 3V3 و 5V و B+ اتصال کوتاه را چک کن.</li>\n</ul>\n";
+const P = D.pitch, T = 1.6, W = D.W, H = D.H;
+const X = x => (x - (W - 1) / 2) * P;
+const Z = y => (y - (H - 1) / 2) * P;
+const UPB = D.upper, GAPZ = UPB.gap;
+const LV = l => l ? GAPZ + T : 0;            // centre height of each board
+const SY = (side, z, l) => LV(l || 0) + (side === 'A' ? T / 2 + z : -T / 2 - z);
+const LVNAME = ['طبقه‌ی پایین', 'طبقه‌ی بالا'];
+const COLS = D.cols;
+const hname = (x, y) => COLS[x] + (y + 1);
+const netColor = n => D.colors[n] || '#9aa4ae';
+
+// ------------------------------------------------------------------ scene --
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x11151a);
+const camera = new THREE.PerspectiveCamera(40, 1, 1, 2000);
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(60, 120, 80); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.75); dl2.position.set(-60, -120, -40); scene.add(dl2);
+
+const root = new THREE.Group(); scene.add(root);
+const objs = [];   // {mesh, kind, ref, net, step, conn, role, side}
+function reg(mesh, meta) { mesh.userData = meta; objs.push(Object.assign({ mesh }, meta)); root.add(mesh); return mesh; }
+function mat(color, extra) {
+  return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.6, metalness: 0.1, transparent: true, opacity: 1 }, extra || {}));
+}
+
+// boards: lower (whole grid) and upper (UPB) — each in its own group
+const lvlGroup = [new THREE.Group(), new THREE.Group()]; root.add(lvlGroup[0]); root.add(lvlGroup[1]);
+const BOARDS = [{ x0: 0, y0: 0, W, H }, { x0: UPB.x0, y0: UPB.y0, W: UPB.W, H: UPB.H }];
+const bw = W * P + 1.2, bh = H * P + 1.2;
+BOARDS.forEach((bd, l) => {
+  const cx = X(bd.x0 + (bd.W - 1) / 2), cz = Z(bd.y0 + (bd.H - 1) / 2);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(bd.W * P + 4.6, T, bd.H * P + 4.6), mat(0x2f7d4a, { roughness: .8 }));
+  m.position.set(cx, LV(l), cz);
+  m.userData = { kind: 'board', lvl: l }; objs.push({ mesh: m, kind: 'board', lvl: l }); lvlGroup[l].add(m);
+  const g = new THREE.CylinderGeometry(0.85, 0.85, 0.06, 18);
+  const hole = new THREE.CylinderGeometry(0.45, 0.45, 0.08, 12);
+  const m1 = new THREE.MeshStandardMaterial({ color: 0xc8924a, metalness: .6, roughness: .35 });
+  const m2 = new THREE.MeshStandardMaterial({ color: 0x0b0f0c });
+  const n = bd.W * bd.H * 2;
+  const im = new THREE.InstancedMesh(g, m1, n), ih = new THREE.InstancedMesh(hole, m2, n);
+  const o = new THREE.Object3D(); let k = 0;
+  for (let x = 0; x < bd.W; x++) for (let y = 0; y < bd.H; y++) for (const s of ['A', 'B']) {
+    o.position.set(X(bd.x0 + x), LV(l) + (s === 'A' ? T / 2 + .03 : -T / 2 - .03), Z(bd.y0 + y)); o.updateMatrix();
+    im.setMatrixAt(k, o.matrix); o.position.y += s === 'A' ? .02 : -.02; o.updateMatrix(); ih.setMatrixAt(k, o.matrix); k++;
+  }
+  lvlGroup[l].add(im); lvlGroup[l].add(ih);
+});
+// text textures
+function textTex(txt, opt) {
+  opt = opt || {};
+  const fs = opt.fs || 48, pad = 10;
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  ctx.font = `${opt.bold ? 800 : 600} ${fs}px Vazirmatn, sans-serif`;
+  const w = Math.ceil(ctx.measureText(txt).width) + pad * 2, h = fs + pad * 2;
+  c.width = w; c.height = h;
+  ctx.font = `${opt.bold ? 800 : 600} ${fs}px Vazirmatn, sans-serif`;
+  if (opt.bg) { ctx.fillStyle = opt.bg; roundRect(ctx, 0, 0, w, h, 12); ctx.fill(); }
+  ctx.fillStyle = opt.color || '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.fillText(txt, w / 2, h / 2 + 2);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  return { t, aspect: w / h };
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function flatLabel(txt, x, z, side, size, opt, l) {
+  const { t, aspect } = textTex(txt, opt);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size * aspect, size),
+    new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.rotation.x = side === 'A' ? -Math.PI / 2 : Math.PI / 2;
+  if (side === 'B') m.rotation.z = Math.PI; // reads right when the board is flipped left-right
+  if (side === 'B') m.rotation.y = 0;
+  m.position.set(x, LV(l || 0) + (side === 'A' ? T / 2 + .12 : -T / 2 - .12), z);
+  return m;
+}
+function sprite(txt, opt, size) {
+  const { t, aspect } = textTex(txt, opt);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, transparent: true }));
+  s.scale.set(size * aspect, size, 1); s.renderOrder = 10;
+  return s;
+}
+// grid labels on both faces of both boards (each board has its own A1)
+BOARDS.forEach((bd, l) => {
+  const sz = l ? 1.2 : 1.5;
+  for (const s of ['A', 'B']) {
+    for (let x = 0; x < bd.W; x++) {
+      lvlGroup[l].add(flatLabel(COLS[x], X(bd.x0 + x), Z(bd.y0 - 1) + .55, s, sz, { color: '#cfe8d6' }, l));
+      lvlGroup[l].add(flatLabel(COLS[x], X(bd.x0 + x), Z(bd.y0 + bd.H) - .55, s, sz, { color: '#cfe8d6' }, l));
+    }
+    for (let y = 0; y < bd.H; y++) {
+      lvlGroup[l].add(flatLabel(String(y + 1), X(bd.x0 - 1) + .45, Z(bd.y0 + y), s, sz * .87, { color: '#cfe8d6' }, l));
+      lvlGroup[l].add(flatLabel(String(y + 1), X(bd.x0 + bd.W) - .45, Z(bd.y0 + y), s, sz * .87, { color: '#cfe8d6' }, l));
+    }
+    if (!l) lvlGroup[l].add(flatLabel(s === 'A' ? 'A رو' : 'B رو', X(-1.2), Z(-1.9), s, 2.2, { color: s === 'A' ? '#4fb0ff' : '#ff7a59', bold: true }, l));
+  }
+});
+
+// ------------------------------------------------------------------ parts --
+const partStep = {}, moduleStep = {}, connStep = {};
+D.steps.forEach((s, i) => {
+  (s.refs || []).forEach(r => { if (!(r in partStep)) partStep[r] = i; });
+  (s.modules || []).forEach(r => { if (!(r in moduleStep)) moduleStep[r] = i; });
+  (s.conns || []).forEach(c => { connStep[c] = i; });
+});
+const labelGroup = new THREE.Group(); root.add(labelGroup);
+
+function bodyMesh(p, b) {
+  const w = (b.x1 - b.x0) * P, d = (b.y1 - b.y0) * P, h = b.z1 - b.z0;
+  const cx = X((b.x0 + b.x1) / 2), cz = Z((b.y0 + b.y1) / 2);
+  const cy = SY(p.side, (b.z0 + b.z1) / 2, p.lvl);
+  let g, col = b.color;
+  if (b.shape === 'cylx') { g = new THREE.CylinderGeometry(d / 2, d / 2, w, 20); g.rotateZ(Math.PI / 2); }
+  else if (b.shape === 'cyly') { g = new THREE.CylinderGeometry(w / 2, w / 2, d, 20); g.rotateX(Math.PI / 2); }
+  else if (b.shape === 'cylz') { g = new THREE.CylinderGeometry(Math.min(w, d) / 2, Math.min(w, d) / 2, h, 28); }
+  else if (b.shape === 'to92') {
+    g = new THREE.CylinderGeometry(Math.max(w, d) / 2, Math.max(w, d) / 2, h, 24, 1, false, 0, Math.PI);
+    if (w > d) g.scale(1, 1, d / (w / 2) / 2 * 2);
+  }
+  else g = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(g, mat(col, b.shape === 'to220f' ? { metalness: .2 } : {}));
+  m.position.set(cx, cy, cz);
+  return m;
+}
+
+const partObjs = {};
+D.parts.forEach(p => {
+  partObjs[p.ref] = [];
+  p.bodies.forEach(b => {
+    if (b.label && b.label.startsWith('(')) return;
+    const role = (/socket|spacer/.test(b.label) || !['esp', 'ads', 'bmi'].includes(p.kind)) ? 'base' : 'module';
+    const m = bodyMesh(p, b);
+    reg(m, { kind: 'body', ref: p.ref, role, side: p.side, part: p, lvl: p.lvl });
+    partObjs[p.ref].push(m);
+    if (b.shape === 'to220f') { // metal tab at the far end
+      const L = b.dir < 2 ? (b.y1 - b.y0) : (b.x1 - b.x0);
+      const tab = 6.5 / P;
+      let bb = Object.assign({}, b, { z0: Math.max(0, b.z0 - .1), z1: b.z0 + 1.3, color: '#b9c0c8', shape: 'box' });
+      if (b.dir === 0) bb.y0 = b.y1 - tab; else if (b.dir === 1) bb.y1 = b.y0 + tab;
+      else if (b.dir === 2) bb.x0 = b.x1 - tab; else bb.x1 = b.x0 + tab;
+      const t = bodyMesh(p, bb); reg(t, { kind: 'body', ref: p.ref, role, side: p.side, part: p, lvl: p.lvl }); partObjs[p.ref].push(t);
+    }
+    if (b.shape === 'cam') {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 1.2, 24), mat(0x2a3440, { metalness: .5, roughness: .2 }));
+      lens.position.set(X((b.x0 + b.x1) / 2), SY(p.side, b.z1 + .6, p.lvl), Z((b.y0 + b.y1) / 2));
+      reg(lens, { kind: 'body', ref: p.ref, role: 'module', side: p.side, part: p, lvl: p.lvl }); partObjs[p.ref].push(lens);
+    }
+  });
+  // pins: lead through the board + solder blob on the solder side
+  p.pins.forEach(pn => {
+    if (p.kind === 'pad') return;
+    const solder = p.side === 'A' ? 'B' : 'A';
+    let len = T + 1.6, mid = LV(p.lvl) + (p.side === 'A' ? .4 : -.4);
+    if (p.kind === 'linkm') { len = T + 2.6 + 7.4; mid = LV(p.lvl) + (T / 2 + 2.6 - T / 2 - 7.4) / 2; }
+    const lead = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, len, 8), mat(0xd9c27a, { metalness: .7, roughness: .3 }));
+    lead.position.set(X(pn.x), mid, Z(pn.y));
+    reg(lead, { kind: 'pin', ref: p.ref, net: pn.net, pin: pn, part: p, role: 'base', side: p.side, lvl: p.lvl });
+    const blob = new THREE.Mesh(new THREE.SphereGeometry(.75, 14, 8), mat(0xd7dce2, { metalness: .8, roughness: .25 }));
+    blob.scale.set(1, .55, 1);
+    blob.position.set(X(pn.x), SY(solder, .15, p.lvl), Z(pn.y));
+    reg(blob, { kind: 'pin', ref: p.ref, net: pn.net, pin: pn, part: p, role: 'base', side: p.side, lvl: p.lvl });
+    partObjs[p.ref].push(lead, blob);
+  });
+  // ref label
+  if (p.kind !== 'pad') {
+    const top = Math.max(...p.bodies.filter(b => !(b.label || '').startsWith('(')).map(b => b.z1));
+    const bx = p.bodies[0];
+    const xs = p.pins.map(q => q.x), ys = p.pins.map(q => q.y);
+    let cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    if (['esp', 'ads', 'bmi'].includes(p.kind)) { const mb = p.bodies.find(b => b.top === true) || bx; cx = (mb.x0 + mb.x1) / 2; cy = (mb.y0 + mb.y1) / 2; }
+    const name = p.kind === 'esp' ? 'ESP32-S3-CAM' : p.kind === 'link' ? 'سوکت رابط' : p.kind === 'linkm' ? 'نری رابط' : (p.ref + (p.value ? ' ' + p.value : ''));
+    const s = sprite(name, { bg: '#000a', fs: 40 }, 1.8);
+    s.position.set(X(cx), SY(p.side, top + 1.6, p.lvl), Z(cy));
+    s.userData = { ref: p.ref, side: p.side, lvl: p.lvl, needModule: p.kind === 'esp' };
+    labelGroup.add(s);
+  }
+});
+
+// pads: a short wire leaving the board + a label
+const padLabels = new THREE.Group(); root.add(padLabels);
+D.parts.filter(p => p.kind === 'pad').forEach(p => {
+  const pn = p.pins[0];
+  const col = netColor(pn.net);
+  // outward direction
+  let dx = 0, dz = 0;
+  if (pn.x === 0) dx = -1; else if (pn.x === W - 1) dx = 1; else if (pn.y === 0) dz = -1; else dz = 1;
+  const side = 'B';
+  const a = new THREE.Vector3(X(pn.x), SY(side, .2), Z(pn.y));
+  const m1 = new THREE.Vector3(X(pn.x), SY(side, 2.2), Z(pn.y));
+  const L = dz ? 6 + (pn.x % 2) * 6 : 7;
+  const e = new THREE.Vector3(X(pn.x) + dx * L, SY(side, 2.6), Z(pn.y) + dz * L);
+  const curve = new THREE.CatmullRomCurve3([a, m1, e]);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, .42, 6), mat(col));
+  reg(tube, { kind: 'padwire', ref: p.ref, net: pn.net, part: p, role: 'base', side: 'B', lvl: 0 });
+  const blob = new THREE.Mesh(new THREE.SphereGeometry(.75, 12, 8), mat(0xd7dce2, { metalness: .8, roughness: .25 }));
+  blob.scale.set(1, .55, 1); blob.position.set(X(pn.x), SY('B', .15), Z(pn.y));
+  reg(blob, { kind: 'pin', ref: p.ref, net: pn.net, pin: pn, part: p, role: 'base', side: 'B', lvl: 0 });
+  const s = sprite(p.title, { bg: col + 'dd', fs: 34 }, 1.25);
+  s.position.set(X(pn.x) + dx * 9.5, SY(side, 3), Z(pn.y) + dz * (L + 1.6));
+  if (dx) s.position.x += dx * s.scale.x / 2 - dx * 1.5;
+  s.userData = { ref: p.ref, side: 'B', lvl: 0 };
+  padLabels.add(s);
+});
+
+// connections
+D.conns.forEach((c, i) => {
+  const col = netColor(c.net);
+  if (c.kind === 'wire') {
+    const [a, b] = c.path;
+    const pa = new THREE.Vector3(X(a[0]), SY(c.side, .3, c.lvl), Z(a[1]));
+    const pb = new THREE.Vector3(X(b[0]), SY(c.side, .3, c.lvl), Z(b[1]));
+    const len = pa.distanceTo(pb);
+    const lift = Math.min(1.4 + len * .08, 3.2) + (i % 3) * .35;
+    const m = pa.clone().lerp(pb, .5); m.y = SY(c.side, lift, c.lvl);
+    const q1 = pa.clone().lerp(pb, .18); q1.y = SY(c.side, lift * .8, c.lvl);
+    const q2 = pa.clone().lerp(pb, .82); q2.y = SY(c.side, lift * .8, c.lvl);
+    const curve = new THREE.CatmullRomCurve3([pa, q1, m, q2, pb]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, .36, 8), mat(col, { roughness: .5 }));
+    reg(tube, { kind: 'conn', net: c.net, conn: i, side: c.side, role: 'base', lvl: c.lvl });
+  } else {
+    const pts = c.path.map(h => new THREE.Vector3(X(h[0]), SY(c.side, .22, c.lvl), Z(h[1])));
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = pts[k], b = pts[k + 1];
+      const len = a.distanceTo(b);
+      const g = new THREE.CylinderGeometry(.5, .5, len, 10); g.rotateZ(Math.PI / 2);
+      const m = new THREE.Mesh(g, mat(col, { metalness: .55, roughness: .3 }));
+      m.position.copy(a.clone().lerp(b, .5));
+      if (Math.abs(a.z - b.z) > .01) m.rotation.y = Math.PI / 2;
+      m.scale.y = .55;
+      reg(m, { kind: 'conn', net: c.net, conn: i, side: c.side, role: 'base', lvl: c.lvl });
+    }
+    pts.forEach(pt => {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.72, 12, 8), mat(col, { metalness: .55, roughness: .3 }));
+      s.scale.set(1, .5, 1); s.position.copy(pt);
+      reg(s, { kind: 'conn', net: c.net, conn: i, side: c.side, role: 'base', lvl: c.lvl });
+    });
+  }
+});
+
+// ---------------------------------------------------------------- camera --
+const target = new THREE.Vector3(0, 0, 0);
+let sph = { r: 120, th: -0.6, ph: 0.95 };   // th around Y, ph from +Y
+let upZ = false;
+function placeCam() {
+  const r = sph.r;
+  if (upZ) {
+    camera.position.set(target.x, target.y + (sph.ph < Math.PI / 2 ? r : -r), target.z + 0.0001);
+    camera.up.set(0, 0, -1);
+  } else {
+    camera.position.set(target.x + r * Math.sin(sph.ph) * Math.sin(sph.th), target.y + r * Math.cos(sph.ph),
+      target.z + r * Math.sin(sph.ph) * Math.cos(sph.th));
+    camera.up.set(0, 1, 0);
+  }
+  camera.lookAt(target);
+}
+function fitTop() {
+  const aspect = camera.aspect, vfov = camera.fov * Math.PI / 180;
+  const needH = (bh + 30) / 2 / Math.tan(vfov / 2);
+  const needW = (bw + 34) / 2 / Math.tan(vfov / 2) / aspect;
+  return Math.max(needH, needW) * 1.02;
+}
+let view = '3';
+function setView(v) {
+  view = v;
+  ['vA', 'vB', 'v3'].forEach(id => document.getElementById(id).classList.toggle('on', id === 'v' + v));
+  target.set(0, 0, 0);
+  if (soloU()) target.set(X(UPB.x0 + (UPB.W - 1) / 2), LV(1), Z(UPB.y0 + (UPB.H - 1) / 2));
+  const sheetH = document.getElementById('sheet').offsetHeight / innerHeight;
+  const k = soloU() ? 0.6 : 1;
+  if (v === 'A') { upZ = true; sph.ph = 0.0; sph.r = fitTop() * k; target.z += sheetH * 34 * k; }
+  else if (v === 'B') { upZ = true; sph.ph = Math.PI; sph.r = fitTop() * k; target.z += sheetH * 34 * k; }
+  else if (soloU()) { upZ = false; sph = { r: 115, th: -0.3, ph: 0.85 }; target.y -= 3; target.z += 8; }
+  else { upZ = false; sph = { r: 150, th: -0.3, ph: 0.85 }; target.set(-4, 2, 14); }
+  placeCam();
+}
+// pointer controls
+const ptrs = new Map(); let lastPinch = null, moved = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; });
+canvas.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const p = ptrs.get(e.pointerId); const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  moved += Math.abs(dx) + Math.abs(dy);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) {
+    if (upZ) { // leave the flat view on a drag
+      upZ = false; const fromB = view === 'B';
+      sph = { r: sph.r, th: 0, ph: fromB ? Math.PI - 0.02 : 0.02 };
+      view = '3'; ['vA', 'vB', 'v3'].forEach(id => document.getElementById(id).classList.toggle('on', id === 'v3'));
+    }
+    sph.th -= dx * 0.008; sph.ph = Math.min(Math.PI - 0.02, Math.max(0.02, sph.ph - dy * 0.008));
+    placeCam();
+  } else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (lastPinch) {
+      sph.r = Math.min(400, Math.max(25, sph.r * lastPinch.d / d));
+      const mx = (a.x + b.x) / 2 - lastPinch.mx, my = (a.y + b.y) / 2 - lastPinch.my;
+      pan(mx / 2, my / 2);
+      placeCam();
+    }
+    lastPinch = { d, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  }
+});
+function pan(dx, dy) {
+  const k = sph.r / innerHeight * 0.8;
+  const right = new THREE.Vector3(), up = new THREE.Vector3();
+  camera.matrix.extractBasis(right, up, new THREE.Vector3());
+  target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+}
+function endPtr(e) {
+  const tapped = ptrs.size === 1 && moved < 8;
+  ptrs.delete(e.pointerId); if (ptrs.size < 2) lastPinch = null;
+  if (tapped) pick(e.clientX, e.clientY);
+}
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); lastPinch = null; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); sph.r = Math.min(400, Math.max(25, sph.r * (1 + e.deltaY * 0.001))); placeCam(); }, { passive: false });
+
+// ------------------------------------------------------------- state / ui --
+let stepIdx = 0, showAll = false, selNet = null;
+const layer = { esp: true, mod: true, lbl: true, up: true };
+const firstUp = D.steps.findIndex(s => s.assemble);
+const soloU = () => !showAll && D.steps[stepIdx].solo === 'U';
+const lvlShown = l => l === 0 ? !soloU() : (layer.up && (showAll || soloU() || stepIdx >= firstUp));
+
+function visibleAt(o) {
+  if (!lvlShown(o.lvl || 0)) return false;
+  if (o.kind === 'board') return true;
+  if (o.ref === 'U1' && o.role === 'module' && !layer.esp) return false;
+  if (o.role === 'module' && !layer.mod && o.ref !== 'U1') return false;
+  if (showAll) return true;
+  if (o.kind === 'conn') return connStep[o.conn] <= stepIdx;
+  if (o.role === 'module') return (moduleStep[o.ref] ?? 999) <= stepIdx;
+  return (partStep[o.ref] ?? 999) <= stepIdx;
+}
+function refresh() {
+  const st = D.steps[stepIdx];
+  const hiRefs = new Set(showAll ? [] : (st.refs || []).concat(st.modules || []));
+  const hiConns = new Set(showAll ? [] : st.conns || []);
+  const anyHi = selNet !== null || hiRefs.size || hiConns.size;
+  lvlGroup[0].visible = lvlShown(0); lvlGroup[1].visible = lvlShown(1);
+  objs.forEach(o => { if (o.kind === 'board') o.mesh.visible = lvlShown(o.lvl); });
+  objs.forEach(o => {
+    if (!o.mesh.material || o.kind === 'board') return;
+    o.mesh.visible = visibleAt(o);
+    let hi;
+    if (selNet !== null) hi = o.net === selNet;
+    else hi = (o.ref && hiRefs.has(o.ref)) || (o.kind === 'conn' && hiConns.has(o.conn));
+    const m = o.mesh.material;
+    m.opacity = !anyHi || hi ? 1 : 0.22;
+    m.depthWrite = m.opacity > 0.5;
+    m.emissive && m.emissive.set(hi && anyHi ? 0x553300 : 0x000000);
+  });
+  labelGroup.visible = padLabels.visible = layer.lbl;
+  labelGroup.children.forEach(s => {
+    const on = objs.find(o => o.ref === s.userData.ref && o.mesh.visible && (o.lvl || 0) === (s.userData.lvl || 0) && (!s.userData.needModule || o.role === 'module'));
+    s.visible = !!on && (!anyHi || hiRefs.has(s.userData.ref) || (selNet === null && false));
+    if (!anyHi) s.visible = !!on;
+  });
+  padLabels.children.forEach(s => {
+    const o = objs.find(q => q.ref === s.userData.ref && q.kind === 'padwire');
+    s.visible = o.mesh.visible && (!anyHi || hiRefs.has(s.userData.ref) || (selNet !== null && o.net === selNet));
+    s.material.opacity = 1;
+  });
+  // sheet
+  document.getElementById('sPhase').textContent = showAll ? 'نمای کامل' : st.phase;
+  document.getElementById('sCount').textContent = showAll ? '' : `${stepIdx + 1} / ${D.steps.length}`;
+  document.getElementById('sTitle').textContent = showAll ? 'همه‌ی قطعه‌ها و اتصال‌ها' : st.title;
+  document.getElementById('sText').innerHTML = showAll ? 'روی هر قطعه، سوراخ یا سیم بزن تا شبکه‌اش روشن شود. «همه‌ی مراحل» را دوباره بزن تا به مرحله‌ها برگردی.' : fmt(st.text);
+  document.getElementById('lAll').classList.toggle('on', showAll);
+}
+function fmt(t) {
+  return t.replace(/([A-Za-z0-9+\-]+=[A-P]\d{1,2})|([A-P]\d{1,2}(?:\s*[‑\-→]\s*[A-P]\d{1,2})*)/g,
+    m => `<span class="holes">${m}</span>`);
+}
+function goStep(i, moveCam) {
+  stepIdx = Math.max(0, Math.min(D.steps.length - 1, i)); showAll = false; selNet = null; hideInfo();
+  const st = D.steps[stepIdx];
+  const prevSolo = goStep.lastSolo; goStep.lastSolo = soloU();
+  if (moveCam !== false && st.side) {
+    if (view !== '3' || prevSolo !== goStep.lastSolo) setView(view !== '3' ? st.side : '3');
+    if (view === '3') { const wantB = st.side === 'B'; if ((sph.ph > Math.PI / 2) !== wantB) { sph.ph = Math.PI - sph.ph; target.y = 2 * (soloU() ? LV(1) : 0) - target.y; placeCam(); } }
+  }
+  // ESP hides itself while working under it
+  refresh();
+  try { localStorage.setItem('pb-step', stepIdx); } catch (e) {}
+}
+document.getElementById('prev').onclick = () => goStep(stepIdx - 1);
+document.getElementById('next').onclick = () => goStep(stepIdx + 1);
+document.getElementById('vA').onclick = () => setView('A');
+document.getElementById('vB').onclick = () => setView('B');
+document.getElementById('v3').onclick = () => setView('3');
+function toggle(id, key) { const b = document.getElementById(id); b.onclick = () => { layer[key] = !layer[key]; b.classList.toggle('on', layer[key]); refresh(); }; }
+toggle('lEsp', 'esp'); toggle('lMod', 'mod'); toggle('lLbl', 'lbl'); toggle('lUp', 'up');
+document.getElementById('lAll').onclick = () => { showAll = !showAll; selNet = null; hideInfo(); refresh(); };
+
+// info + list modals
+const mInfo = document.getElementById('mInfo'), mList = document.getElementById('mList');
+document.getElementById('infoCard').innerHTML = INFO_HTML;
+document.getElementById('bInfo').onclick = () => mInfo.style.display = 'flex';
+mInfo.onclick = e => { if (e.target === mInfo) mInfo.style.display = 'none'; };
+document.getElementById('list').onclick = () => {
+  let html = '<h3>مرحله‌ها</h3><table>', ph = '';
+  D.steps.forEach((s, i) => {
+    if (s.phase !== ph) { ph = s.phase; html += `<tr><th colspan="2" style="color:var(--accent);padding-top:10px">${ph}</th></tr>`; }
+    html += `<tr data-i="${i}" style="cursor:pointer${i === stepIdx ? ';background:#2a2f18' : ''}"><td class="ltr" style="width:34px">${i + 1}</td><td>${s.title}</td></tr>`;
+  });
+  html += '</table>';
+  const card = document.getElementById('listCard'); card.innerHTML = html;
+  card.querySelectorAll('tr[data-i]').forEach(tr => tr.onclick = () => { mList.style.display = 'none'; goStep(+tr.dataset.i); });
+  mList.style.display = 'flex';
+  const cur = card.querySelector(`tr[data-i="${stepIdx}"]`); if (cur) cur.scrollIntoView({ block: 'center' });
+};
+mList.onclick = e => { if (e.target === mList) mList.style.display = 'none'; };
+
+// picking
+const ray = new THREE.Raycaster();
+const info = document.getElementById('info');
+function hideInfo() { info.style.display = 'none'; }
+function pick(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera({ x: (cx - r.left) / r.width * 2 - 1, y: -(cy - r.top) / r.height * 2 + 1 }, camera);
+  const cand = objs.filter(o => o.mesh.visible && (o.kind === 'board' || o.mesh.material.opacity > 0.5)).map(o => o.mesh);
+  const hit = ray.intersectObjects(cand, false)[0];
+  if (!hit || hit.object.userData.kind === 'board') { selNet = null; hideInfo(); refresh(); return; }
+  const u = hit.object.userData;
+  let html = '';
+  if (u.kind === 'pin' || u.kind === 'padwire') {
+    const pn = u.pin || u.part.pins[0];
+    html = `<b><bdi>${u.part.kind === 'pad' ? u.part.title : u.part.ref + ' · ' + pn.name}</bdi></b><br>${LVNAME[u.part.lvl || 0]} · سوراخ <span class="holes">${pn.hole || hname(pn.x, pn.y)}</span>`;
+    if (pn.net) html += `<br><span class="net" style="background:${netColor(pn.net)}"></span>${pn.net}`;
+    selNet = pn.net || null;
+  } else if (u.kind === 'conn') {
+    const c = D.conns[u.conn];
+    const kind = { wire: 'سیم روکش‌دار', trail: 'مسیر لحیم', bridge: 'پل لحیم' }[c.kind];
+    html = `<b>${kind} · ${LVNAME[c.lvl || 0]} · رو ${c.side}</b><br><span class="holes">${c.names.join(' → ')}</span><br><span class="net" style="background:${netColor(c.net)}"></span>${c.net}`;
+    selNet = c.net;
+  } else if (u.kind === 'body') {
+    const p = u.part;
+    html = `<b>${p.ref} · ${p.title}</b><br>${LVNAME[p.lvl || 0]} · رو ${p.side}<br><span class="holes">${p.pins.map(q => q.name + '=' + q.hole).join(' ')}</span>`;
+    selNet = null;
+    showAll || null;
+  }
+  info.innerHTML = html; info.style.display = 'block';
+  refresh();
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (view !== '3') setView(view); else placeCam();
+}
+addEventListener('resize', resize);
+let start = 0; try { start = +(localStorage.getItem('pb-step') || 0); } catch (e) {}
+resize(); setView('3');
+goStep(isFinite(start) ? start : 0, false);
+if (location.hash === '#all') { showAll = true; refresh(); }
+(function loop() { renderer.render(scene, camera); requestAnimationFrame(loop); })();
+window.__pb = { setView, goStep, refresh, layer, get showAll() { return showAll; }, set showAll(v) { showAll = v; refresh(); } };
+</script>
+</body>
+</html>

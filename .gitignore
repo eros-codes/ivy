@@ -1,0 +1,32 @@
+# build output
+build/
+build-*/
+firmware/.pio/
+firmware/.vscode/
+__pycache__/
+*.pyc
+
+# the serial monitor's saved logs (they can hold Wi-Fi names and personal times)
+firmware/logs/
+
+# the song after "Hey Ivy" + two claps: somebody's music, made locally by
+# tools/python/make_song_clip.py - never in the repository
+lib/robot_core/src/audio/SongClip.inc
+*.mp3
+*.wav
+
+# test / tool outputs
+sounds/
+*.pgm
+
+# KiCad's own files
+*.kicad_prl
+*-backups/
+.history/
+fp-info-cache
+\#auto_saved_files#
+
+# editors / OS
+.DS_Store
+Thumbs.db
+.idea/

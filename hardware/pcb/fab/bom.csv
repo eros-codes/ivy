@@ -1,0 +1,18 @@
+qty,refs,part,side,note
+2,X1 X2,1x8 female header 2.54,F,ESP32 left row (RST..3V3)
+1,M2,BMI160 module (GY-BMI160),F,"accelerometer/gyro, address 0x69"
+1,M1,ADS1115 module + 1x10 female header,B,"16-bit ADC, address 0x48"
+3,R4 R2 R7,10k,B,LDR divider (to GND)
+2,R6 R5,100k,B,battery divider bottom
+2,C3 C2,10nF,B/F,optional: steadies the battery reading
+1,D2,1N4148,B,motor flyback
+1,Q1,2N3904,B,vibration motor switch (flat face towards the ADS1115 pins)
+1,R3,1k,B,motor transistor base
+1,R1,100R,B,gate resistor
+1,Q2,IRLZ44N,B,"speaker switch, standing, metal tab towards the board centre"
+1,D1,1N5819,B,"speaker flyback (Schottky), right at the speaker pads"
+1,C1,470uF >=10V (D10),B,5 V reservoir for the speaker peaks
+1,SW1,BOOT (6x6 tact),B,hold while tapping RESET to upload
+1,SW2,RESET (6x6 tact),B,
+1,-,ESP32-S3-CAM (HW-679) with its own male headers,F,plugs into X1/X2
+1,-,the PCB,,"2 layers, 1.6 mm FR4, 1 oz, any colour"

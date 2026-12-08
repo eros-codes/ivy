@@ -1,0 +1,8 @@
+numpy>=1.24
+matplotlib>=3.7
+opencv-python>=4.8
+pyserial>=3.5
+sounddevice>=0.4   # optional: only for music_proto.py --record
+scipy>=1.10        # music_testset.py
+soundfile>=0.12    # music_testset.py
+pyroomacoustics>=0.7  # music_testset.py (room simulation)
