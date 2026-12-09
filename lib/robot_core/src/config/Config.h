@@ -182,7 +182,6 @@ constexpr uint32_t kDurStartledMax = 5000;
 constexpr uint32_t kDurStir = 1200;
 constexpr uint32_t kDurSleepSmile = 3000;
 constexpr uint32_t kDurExcited = 2500;
-constexpr uint32_t kDurTimerAlert = 3000;
 constexpr uint32_t kDurYawn = 1600;
 constexpr uint32_t kYawnIntervalMinMs = 40000;
 constexpr uint32_t kYawnIntervalMaxMs = 90000;
@@ -241,22 +240,17 @@ constexpr uint32_t kPetRepeatMs = 1500;
 // Tickle: head and back touched in alternation (H B H B ...), each touch soon after the other.
 // Update 41: one missed or doubled touch doesn't start the count over, and once it is a
 // tickle it stays one while touches keep coming (any pad, any order); meanwhile no tap,
-// double tap, hold or pet counts.
+// hold or pet counts.
 constexpr uint32_t kTickleGapMs = 900;
 constexpr uint32_t kTickleSessionGapMs = 1200;  // a tickle ends this long after the last touch
 constexpr int kTickleAlternations = 3;
 constexpr uint32_t kTickleRepeatMs = 800;
 
-// ------------------------------------------------------------ UI / Timer ---
-constexpr uint32_t kUiModeIdleMs = 5000;
-constexpr uint32_t kStopwatchKeepsAwakeMs = 30UL * 60UL * 1000UL;  // a running stopwatch keeps it up this long untouched (update 27)
+// ------------------------------------------------------------ UI -----------
+// Update 52: the clock, dice and coin only come by voice, and go away by themselves.
+constexpr uint32_t kUiModeIdleMs = 5000;      // the clock stays this long
 constexpr uint32_t kToolAnimationMs = 700;
-constexpr uint32_t kToolResultShowMs = 2500;
-constexpr uint32_t kStopwatchLapShowMs = 2000;
-constexpr int kTimerStepMin = 5;
-constexpr int kTimerMaxMin = 120;
-constexpr uint32_t kTimerAlertRepeatMs = 10000;
-constexpr uint32_t kTimerAlertMaxMs = 60000;
+constexpr uint32_t kToolResultShowMs = 2500;  // the dice / coin result stays this long
 
 // ------------------------------------------------------------ IMU ----------
 constexpr float kImuSampleRateHz = 200.0f;
@@ -648,12 +642,7 @@ constexpr int kVoiceSnackDinnerFromMin = 16 * 60 + 30;  //   lunch until 16:30, 
 constexpr uint32_t kVoiceLookMs = 5000;           // "look at me": eyes on you this long
 constexpr float kPeekSearchGaze = 0.25f;           // while waiting the eyes search a little around where you were
 
-// update 38: setting the clock by touch, the birthday (Persian calendar) and its party
-constexpr uint32_t kUiEditIdleMs = 30000;         // editing the clock / the birthday: untouched this long → nothing saved
-constexpr uint32_t kUiSavedShowMs = 2000;         // "SAVED" under the numbers afterwards
-constexpr uint32_t kEditBlinkMs = 300;            // the number being changed blinks (on 2 parts, off 1)
-constexpr uint32_t kBirthdayAskDelayMs = 3000;    // after starting up (and after the birth animation)
-constexpr uint32_t kBirthdayAskIdleMs = 30000;    // nobody answers: the question goes away (and isn't asked again)
+// update 38: the birthday (Persian calendar) and its party (update 52: set with BDAY= only)
 constexpr uint32_t kPartyNoticeMs = 10000;        // a touch or a word this recent counts as "someone is here"
 constexpr uint32_t kPartyAppearMs = 1200;         // the cake slides up
 constexpr uint32_t kPartyBlowWaitMs = 40000;      // nobody blows: it blows the candles out itself

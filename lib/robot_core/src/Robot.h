@@ -33,9 +33,6 @@ struct RobotStatus {
   ReactionKind reaction = ReactionKind::None;
   float valence = 0, arousal = 0, energy = 0;
   UiMode uiMode = UiMode::Face;
-  TimerState timerState = TimerState::Off;
-  uint32_t timerRemainingMs = 0;
-  int setupMinutes = 0;
   bool musicOn = false;
   bool personPresent = false;
   bool lightAvailable = false;
@@ -91,21 +88,18 @@ class Robot {
   void restoreState(const PersistentState& s);
   PersistentState persistentState() const;
   bool stateDirty() const { return behavior_.stateDirty() || birthdayDirty_; }
-  // Update 43: something that must not wait for the 10-minute save (the birthday was answered,
-  // skipped or changed): the platform saves within seconds.
+  // Update 43: something that must not wait for the 10-minute save (the birthday changed): the
+  // platform saves within seconds.
   bool saveSoon() const { return birthdayDirty_; }
   void markStateSaved() {
     behavior_.clearDirty();
     birthdayDirty_ = false;
   }
 
-  // ---- update 38: the birthday (Persian calendar) and setting the clock by touch
-  // After loading the memory: no birthday known and never asked → "BIRTHDAY?" a few seconds after
-  // starting up (after the birth animation). Asked once; it can be set later on the birthday tool.
-  void askBirthdayIfUnknown();
-  void cancelBirthdayQuestion();          // (simulator self-test) not answered, not counted as asked
+  // ---- update 38: the birthday (Persian calendar). Update 52: set with BDAY= only (no question
+  // at start-up, no setting it by touch).
   void setBirthday(int month, int day);   // serial / simulator; false values are ignored
-  void clearBirthday();                   // forgets it; asks again at the next start
+  void clearBirthday();
   int birthdayMonth() const { return bMonth_; }
   int birthdayDay() const { return bDay_; }
   bool birthdayToday() const;
@@ -114,8 +108,6 @@ class Robot {
   const BirthdayParty& party() const { return party_; }
   // The platform runs its blow detector only while this is true (the candles wait).
   bool partyWantsBlow(uint32_t now) const { return party_.waitingForBlow(now) && static_cast<int32_t>(now - micMuteUntil_) >= 0; }
-  // The clock was set by touch: the platform writes it to its clock (seconds = 0).
-  bool takeClockSet(int& hour, int& minute);
 
   // ---- "birth" animation (first boot, or on demand): ~11 s, with sounds and vibration
   void playIntro(uint32_t now);
@@ -184,9 +176,6 @@ class Robot {
   uint8_t bFlags_ = 0;
   uint16_t partyDay_ = 0;
   bool birthdayDirty_ = false;
-  bool questionDue_ = false;
-  bool clockSetPending_ = false;
-  int setHour_ = 0, setMinute_ = 0;
   uint32_t lastNoticedAt_ = 0;  // a touch or a word (0 = none yet)
   void partyStep(uint32_t now);
   float volts_ = 0.0f;

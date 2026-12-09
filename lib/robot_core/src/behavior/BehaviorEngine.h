@@ -54,7 +54,7 @@ enum WhyAwake : uint16_t {
   kAwakeNotSleepTime = 1 << 0,  // not night (or the clock isn't set), not dark, not tired
   kAwakeRecentlyUsed = 1 << 1,  // touched / spoken to / a tool used less than ~8 min ago
   kAwakeSomeoneAround = 1 << 2, // a nap (or night with the light on): someone moved in the last 5 min
-  kAwakeTimer = 1 << 3,         // a timer is running
+  // (1 << 3 was "a timer is running": no timer since update 52)
   kAwakeMusic = 1 << 4,         // music is playing
   kAwakeRoutine = 1 << 5,       // finishing a meal / brushing / the bath
   kAwakeWakingUp = 1 << 6,      // just woken (still drowsy, or cross)
@@ -68,9 +68,8 @@ struct BehaviorContext {
   bool darkNight = false;   // dark for ≥ kNightDarkMs (update 41: at night the light going off counts sooner)
   bool brightLong = false;  // bright for ≥ kBrightBeforeWakeMs
   bool lightOn = false;     // bright for ≥ kLightOnMs (a light just switched on)
-  bool timerActive = false;
-  bool toolActive = false;  // a tool (clock, stopwatch, dice...) is on the screen
-  bool toolInUse = false;   // ...and someone touched it lately (a stopwatch left running isn't company)
+  bool toolActive = false;  // the clock, dice or coin is on the screen (asked by voice)
+  bool toolInUse = false;   // ...and it was asked for just now
   // The clock can be trusted (update 27). A clock that lost its power runs from a wrong time:
   // then the night rules (sleep, quiet sounds, the night's wake-up) wait until it is set, and
   // only the light sensor and tiredness decide.
@@ -135,9 +134,6 @@ class BehaviorEngine {
     return reactions_.active() ? reactions_.current().kind : ReactionKind::None;
   }
   uint32_t lastInteractionAt() const { return lastInteraction_; }
-  // The hand on the head was a tool command (e.g. cancelling the timer), not petting:
-  // forget the session without a reward, a smile or a purr afterwards.
-  void cancelPettingSession(uint32_t now);
   // The birthday party just ended with all candles out (update 38): a happy robot, a bit more
   // attached (the daily cap applies), and it counts as being played with.
   void birthdayCheer(const BehaviorContext& ctx);

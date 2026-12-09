@@ -18,7 +18,6 @@ const char* eventName(EventType t) {
     case EventType::FaceSeen: return "FaceSeen";
     case EventType::MusicStarted: return "MusicStarted";
     case EventType::MusicStopped: return "MusicStopped";
-    case EventType::TimerFinished: return "TimerFinished";
     case EventType::Tossed: return "Tossed";
     case EventType::Dropped: return "Dropped";
     case EventType::Landed: return "Landed";

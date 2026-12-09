@@ -10,7 +10,7 @@ namespace fw {
 
 // The firmware's update number: the boot banner and STATUS show it (update 51: it said 48 for
 // three updates - now it lives here, next to everything else that changes with an update).
-constexpr int kFirmwareUpdate = 51;
+constexpr int kFirmwareUpdate = 52;
 
 // ------------------------------------------------------- Wi-Fi (update 45) ---
 // The robot joins the home Wi-Fi (WIFI=name,password on the serial line or the web page) and
@@ -151,12 +151,18 @@ constexpr bool kCamHMirror = false;
 constexpr int kCamXclkMhz = 20;
 
 // --------------------------------------------------------------- Face -------
-// Face detection (update 23: OFF). With this robot's narrow camera lens a face at desk distance
-// is bigger than the picture or cut off, and the small on-chip models rarely find it; the camera
-// is used for movement only (someone came / left, where they move, peekaboo with a hand on the
-// camera). true = the face features of updates 15–19 come back (face, copying, too close).
+// Face detection (update 23: OFF). With the first, narrow camera lens a face at desk distance
+// was bigger than the picture or cut off, and the small on-chip models rarely found it; the camera
+// was used for movement only. Update 52: the wide (~112°) lens is in, so it can be tried again
+// at any time with FACE=1 / FACE=0 (remembered; FACE / PERF show what it costs). This is only the
+// value when nothing was ever set. On = the face features of updates 15–19 (face, copying, too close).
 constexpr bool kFaceDetection = false;
-constexpr int kFaceEveryNFrames = 3;          // with kFaceDetection: on every 3rd camera frame (~3 per second)
+constexpr int kFaceEveryNFrames = 3;          // with face detection on: on every 3rd camera frame
+// Update 52.1: the voice recogniser and Wi-Fi come first. The face models load only after both
+// have started, only with at least this much internal RAM free, and they are given back if less
+// than kFaceKeepInternalKb is left afterwards (update 52: loaded first, they left the voice none).
+constexpr int kFaceMinInternalKb = 70;
+constexpr int kFaceKeepInternalKb = 30;
 // Which face detector (update 18): ESPDet-Pico (one stage, more accurate, also finds faces that
 // are very close / cut off at the edge; ~130-200 ms) or MsrMnp (the one before, ~45-65 ms).
 // If the chosen one doesn't load, the other one is used. Serial FACEMODEL=ESPDET / MSR to try.

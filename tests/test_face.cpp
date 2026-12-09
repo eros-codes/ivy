@@ -44,7 +44,7 @@ TEST(SleepingFaceIsSmall) {
   CHECK(asleep < awake / 4);
 }
 
-TEST(ClockAndTimerScreens) {
+TEST(ClockScreen) {
   FaceRenderer r;
   FrameBuffer fb;
   uint32_t t = 1;
@@ -53,9 +53,6 @@ TEST(ClockAndTimerScreens) {
   in.ui.mode = UiMode::Clock;
   in.ui.clockHour = 8;
   in.ui.clockMinute = 45;
-  CHECK(settle(r, in, fb, t) > 100);
-  in.ui.mode = UiMode::TimerSetup;
-  in.ui.setupMinutes = 25;
   CHECK(settle(r, in, fb, t) > 100);
 }
 
@@ -83,26 +80,6 @@ TEST(TimeAndChanceToolsUseTheOriginalFixedEyeSilhouette) {
   CHECK(clock.getPixel(71, 28));
   CHECK(clock.getPixel(104, 28));
   CHECK(!clock.getPixel(29, 23));  // the '0' is knocked out inside the left eye
-
-  ui.setupMinutes = 25;
-  FrameBuffer timer;
-  renderMode(UiMode::TimerSetup, ui, timer);
-  CHECK(timer.getPixel(23, 28));
-  CHECK(timer.getPixel(71, 28));
-  CHECK(!timer.getPixel(35, 23));  // the '2' is knocked out inside the left eye
-  {  // update 36: "TIMER" written underneath, like the stopwatch's line
-    int footer = 0;
-    for (int y = 53; y < 61; ++y)
-      for (int x = 0; x < FrameBuffer::W; ++x) footer += timer.getPixel(x, y) ? 1 : 0;
-    CHECK(footer > 20);
-  }
-
-  ui.stopwatchElapsedMs = 12340;
-  ui.stopwatchRunning = true;
-  FrameBuffer stopwatch;
-  renderMode(UiMode::Stopwatch, ui, stopwatch);
-  CHECK(stopwatch.getPixel(23, 28));
-  CHECK(stopwatch.getPixel(71, 28));
 
   ui.diceValue = 5;
   FrameBuffer dice;
@@ -150,17 +127,12 @@ TEST(ChanceToolIdleScreensAreVisible) {
   CHECK(coinFooterPixels > faceFooterPixels);
 }
 
-TEST(StopwatchDiceAndCoinScreensRender) {
+TEST(DiceAndCoinScreensRender) {
   FaceRenderer r;
   FrameBuffer fb;
   uint32_t t = 1;
   r.begin(5, t);
   FaceInput in;
-
-  in.ui.mode = UiMode::Stopwatch;
-  in.ui.stopwatchElapsedMs = 12340;
-  in.ui.stopwatchRunning = true;
-  CHECK(settle(r, in, fb, t) > 100);
 
   in.ui.mode = UiMode::Dice;
   in.ui.toolResultVisible = true;
@@ -172,21 +144,6 @@ TEST(StopwatchDiceAndCoinScreensRender) {
   in.ui.toolAnimationStart = t;
   in.ui.coinHeads = false;
   CHECK(settle(r, in, fb, t) > 50);
-}
-
-TEST(TimerBarShrinks) {
-  FaceRenderer r;
-  FrameBuffer fb;
-  uint32_t t = 1;
-  r.begin(5, t);
-  FaceInput in;
-  in.ui.timerProgress = 1.0f;
-  settle(r, in, fb, t);
-  CHECK(fb.getPixel(127, 63));
-  in.ui.timerProgress = 0.25f;
-  settle(r, in, fb, t);
-  CHECK(fb.getPixel(10, 63));
-  CHECK(!fb.getPixel(100, 63));
 }
 
 TEST(BounceLandsOnTheBeat) {

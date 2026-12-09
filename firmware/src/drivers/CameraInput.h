@@ -27,6 +27,9 @@ class CameraInput {
   static void toGray160(const uint8_t* rgb565, int width, int height, uint8_t* gray160x120, bool littleEndian = false,
                         int rotate = 0);  // 90 = clockwise, -90 = counter-clockwise (middle cut to 4:3)
   // Update 51: the same picture at full size, 320x240 grey (the page's camera view).
+  // Update 52.1: the middle 240x180 of the turned picture (ROTATE 90 / -90), every pixel, RGB565 —
+  // the same part of the picture toGray160 shows the motion detector, for the face detector.
+  static void turnRgb565(const uint8_t* rgb565, int width, int height, uint8_t* out240x180, int rotate);
   static void toGray320(const uint8_t* rgb565, int width, int height, uint8_t* gray320x240, bool littleEndian = false,
                         int rotate = 0);
 

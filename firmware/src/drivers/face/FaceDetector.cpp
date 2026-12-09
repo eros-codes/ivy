@@ -70,6 +70,11 @@ class Mnp {
     pre_ = new dl::image::ImagePreprocessor(model_, {0, 0, 0}, {1, 1, 1}, true);
     post_ = new dl::detect::MNPPostprocessor(model_, pre_, scoreThr, nmsThr, 10, {{1, 1, 0, 0, {{48, 48}}}});
   }
+  ~Mnp() {
+    delete post_;
+    delete pre_;
+    delete model_;
+  }
   std::list<dl::detect::result_t>& run(const dl::image::img_t& img, std::list<dl::detect::result_t>& candidates) {
     post_->clear_result();
     for (auto& c : candidates) {
@@ -97,7 +102,7 @@ class Mnp {
 
 struct Impl {
   Espdet* espdet = nullptr;
-  Msr* msr = nullptr;
+  Msr* msr = nullptr;  // update 52.1: loaded only when FACEMODEL=MSR asks for it
   Mnp* mnp = nullptr;
 };
 
@@ -107,16 +112,38 @@ bool FaceDetector::begin() {
   if (impl_) return espdetOk_ || msrOk_;
   Impl* impl = new Impl();
   impl_ = impl;
+  // Update 52.1: ESPDet + MNP (MNP adds the 5 points ESPDet doesn't give). MSR — the other
+  // detector — only if FACEMODEL=MSR asks for it: both at once took too much memory.
   impl->espdet = new Espdet(0.5f, 0.7f);  // Espressif's defaults
   espdetOk_ = impl->espdet->ok;
-  impl->msr = new Msr(0.5f, 0.5f);
   impl->mnp = new Mnp(0.5f, 0.5f);
-  msrOk_ = impl->msr->ok && impl->mnp->ok;
-  setModel(model_);
+  mnpOk_ = impl->mnp->ok;
+  if (!espdetOk_) loadMsr();  // ESPDet didn't load: the other one, after all
+  if (model_ == FaceModel::MsrMnp && !msrOk_) model_ = FaceModel::Espdet;
   return espdetOk_ || msrOk_;
 }
 
+bool FaceDetector::loadMsr() {
+  Impl* impl = static_cast<Impl*>(impl_);
+  if (!impl) return false;
+  if (!impl->msr) impl->msr = new Msr(0.5f, 0.5f);
+  msrOk_ = impl->msr->ok && mnpOk_;
+  return msrOk_;
+}
+
+void FaceDetector::end() {
+  Impl* impl = static_cast<Impl*>(impl_);
+  if (!impl) return;
+  delete impl->espdet;
+  delete impl->msr;
+  delete impl->mnp;
+  delete impl;
+  impl_ = nullptr;
+  espdetOk_ = msrOk_ = mnpOk_ = false;
+}
+
 void FaceDetector::setModel(FaceModel m) {
+  if (m == FaceModel::MsrMnp && impl_ && !msrOk_) loadMsr();
   model_ = m;
   if (!has(model_)) model_ = m == FaceModel::Espdet ? FaceModel::MsrMnp : FaceModel::Espdet;
 }
@@ -125,10 +152,8 @@ void FaceDetector::setThresholds(float stage1, float stage2) {
   Impl* impl = static_cast<Impl*>(impl_);
   if (!impl) return;
   if (espdetOk_) impl->espdet->setScore(stage1);
-  if (msrOk_) {
-    impl->msr->setScore(stage1);
-    impl->mnp->setScore(stage2);
-  }
+  if (msrOk_) impl->msr->setScore(stage1);
+  if (mnpOk_) impl->mnp->setScore(stage2);
   stage2_ = stage2;
 }
 
@@ -175,7 +200,7 @@ bool FaceDetector::detectWith(FaceModel m, const uint8_t* px, int width, int hei
   // The 5 points: MSR+MNP already has them; for ESPDet, MNP looks once more at its box
   // (~6-10 ms), with a low bar — the face is already known to be there.
   const dl::detect::result_t* marked = best->keypoint.size() >= 10 ? best : nullptr;
-  if (!marked && msrOk_) {
+  if (!marked && mnpOk_) {
     std::list<dl::detect::result_t> one;
     one.push_back(*best);
     impl->mnp->setScore(kMarkScore);

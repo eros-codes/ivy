@@ -28,11 +28,11 @@ The robot's behaviour core (`lib/robot_core`) is a C++ library with no hardware 
 - Affection that grows with petting and play and is remembered across power-offs; a morning greeting, and missing you after a few hours of no attention.
 - Getting used to things: the first loud noise makes it jump, the next ones less, then it just blinks.
 
-**Touch (two TTP223s: head and back):** short touch, petting (blushing and hearts), tickling, double tap for the tools, and getting annoyed by non-stop touching.
+**Touch (two TTP223s: head and back):** short touch, petting (blushing and hearts), tickling, and getting annoyed by non-stop touching. Touch is only for the character: there is no touch menu.
 
 **Motion (BMI160):** gentle and hard shakes, knocks, being tossed in the air, falling, being turned upside down, and dozing off when laid on its back.
 
-**Camera (motion only — no image is ever stored or sent):** follows people with its eyes, notices them arriving and leaving, and plays peekaboo (hand over the camera → "found you!").
+**Camera (no image is ever stored):** follows people with its eyes, notices them arriving and leaving, and plays peekaboo (hand over the camera → "found you!"). Face detection can be tried with `FACE=1`: it then also copies a head tilt and a smile.
 
 **Sound and music (INMP441):**
 - Tells real music apart from talking, fans and room noise, and dances to the beat; it moves more in the loud parts of the song.
@@ -46,7 +46,6 @@ The robot's behaviour core (`lib/robot_core`) is a C++ library with no hardware 
 |---|---|
 | what time is it | the time |
 | roll the dice / flip a coin | two dice / heads or tails |
-| stop the timer | cancels the timer |
 | dance | dances |
 | go to sleep | yawns and sleeps |
 | i love you | blushes, hearts |
@@ -59,11 +58,11 @@ The robot's behaviour core (`lib/robot_core`) is a C++ library with no hardware 
 
 Instead of a command you can **clap twice**: the robot plays a piece of a song, sunglasses drop onto its eyes and it dances to the end of the song. Speech recognition runs entirely on the robot (ESP-SR: WakeNet and MultiNet7).
 
-**Tools:** clock, timer, stopwatch, two dice and a coin flip.
+**Tools (by voice only):** the clock, two dice and a coin flip — shown for a moment, then back to the face.
 
 **Daily life:** night sleep when the lights go off (waking up happy when petted, grumpy when knocked), three meals from 9 dishes followed by brushing its teeth, a bath every other night, hobbies (coding, a book, tea, 7 drawings) and the occasional hiccup.
 
-**Birthday:** asks for its owner's birthday (Persian calendar) and celebrates that day: a cake, a birthday song and candles you have to blow out.
+**Birthday:** set its owner's birthday (Persian calendar) with `BDAY=` and it celebrates that day: a cake, a birthday song and candles you have to blow out.
 
 **Battery:** reads the battery level, says when it is getting low, and protects a critically low battery with deep sleep.
 
@@ -135,7 +134,7 @@ Or open the root `CMakeLists.txt` in **Qt Creator** and run `robot_sim`. If Qt i
 
 ### Tests
 ```bash
-./build/robot_tests              # all of them (364 tests)
+./build/robot_tests              # all of them (327 tests)
 ./build/robot_tests Voice        # only tests with Voice in their name
 ```
 
@@ -158,7 +157,7 @@ This creates `lib/robot_core/src/audio/SongClip.inc`, which is in `.gitignore` a
 ### First power-on
 The robot prints a report of its parts:
 ```
-=== Ivy, the desk companion — firmware update 51 ===
+=== Ivy, the desk companion — firmware update 52 ===
   OLED (0x3C)                    OK
   BMI160                         OK
   DS3231 (0x68)                  OK
@@ -183,14 +182,8 @@ A missing part causes no trouble; everything else keeps working. Don't touch the
 | short touch on the head | a blink and a "boop" |
 | hold a hand on the head or back | petting: a smiling face, then blushing and hearts |
 | head and back, fast and one after another | tickling |
-| double tap on the **head** | next tool: clock → timer setup → stopwatch → face |
-| double tap on the **back** | dice → coin flip → face |
-| in the timer | head: 5 minutes more, back: 5 minutes less, hold head: start |
-| in the stopwatch | head: start or stop, back: lap, hold head (while stopped): reset |
-| hold the head on the clock | set the clock (head: one up, back: one down, hold: next field and save) |
-| hold the head for 2 seconds while a timer runs | cancels the timer |
 
-If you do nothing for 5 seconds, the tool closes (a running stopwatch stays open).
+The clock, the dice and the coin only come by voice; a touch puts the face back at once.
 
 ### Sound
 - **"Hey Ivy"**, then a command (table above).
@@ -223,6 +216,8 @@ Type them in the Serial Monitor (115200) or on the web page. Upper or lower case
 | `SHAKE` / `SHAKE=0.35` | gentle-shake threshold in g (until reset) |
 | `CAM` / `SNAP` / `AE=-2..2` | camera picture as text / a raw frame / exposure |
 | `CAMFLIP` / `CAMMIRROR` / `ROTATE 90\|-90\|0` / `FPS=1..25` | image direction / rotation (remembered) / frames per second |
+| `FACE` / `FACE=1` / `FACE=0` | face detection: what it costs / on / off (remembered; on, it copies a head tilt and a smile) |
+| `PERF` | what its work costs right now: screen, camera, face detection, memory, voice |
 | `I2C` / `BUZZ` / `MEM` | I2C parts / vibration motor test / free memory |
 | `WIFI` / `WIFI=name,password` / `WIFI=OFF` / `WEBPASS=…` | Wi-Fi status and setup / the page's password |
 | `SLEEPLOG` | the night's sleep log |
@@ -236,10 +231,10 @@ Type them in the Serial Monitor (115200) or on the web page. Upper or lower case
 |---|---|
 | `lib/robot_core/src/` | **the core**, no hardware dependencies; all of the robot's logic |
 | `…/behavior/` | personality: states, inner state, reactions, daily routine |
-| `…/display/` | face rendering, expressions, tools, messages |
+| `…/display/` | face rendering, expressions, the clock / dice / coin, messages |
 | `…/audio/` | microphone conditioning, music detection (FFT), clap and blow detection, sound synthesis |
 | `…/vision/` | vision: motion, light, following people, peekaboo |
-| `…/sensing/`, `…/haptics/`, `…/ui/`, `…/voice/` | motion and accelerometer calibration, vibration, touch gestures and tools, voice commands |
+| `…/sensing/`, `…/haptics/`, `…/ui/`, `…/voice/` | motion and accelerometer calibration, vibration, touch gestures, the voice tools, voice commands |
 | `…/config/Config.h` | every tunable number of the behaviour |
 | `firmware/` | PlatformIO project: drivers, tasks, voice commands, Wi-Fi and web page, serial console |
 | `firmware/src/config/` | pins (`Pins.h`) and hardware settings (`FirmwareConfig.h`) |

@@ -8,14 +8,13 @@
 using namespace robot;
 
 namespace {
-BehaviorContext ctxAt(uint32_t now, int hour, int minute, bool dark, bool bright, bool timer = false) {
+BehaviorContext ctxAt(uint32_t now, int hour, int minute, bool dark, bool bright) {
   BehaviorContext c;
   c.now = now;
   c.minuteOfDay = hour * 60 + minute;
   c.lightAvailable = true;
   c.darkLong = dark;
   c.brightLong = bright;
-  c.timerActive = timer;
   return c;
 }
 void runFor(BehaviorEngine& b, BehaviorContext& c, uint32_t ms, uint32_t step = 1000) {
@@ -184,24 +183,12 @@ TEST(AClockThatLostItsPowerHasNoNightRules) {
 TEST(WhyAwakeNamesWhatKeepsItUp) {
   BehaviorEngine b;
   b.begin(0, 1);
-  BehaviorContext c = ctxAt(0, 23, 30, true, false, true);  // night, dark, a timer running
-  runFor(b, c, 10 * 60 * 1000);
-  CHECK(b.activity() == Activity::Idle);
-  CHECK(b.whyAwake(c) == kAwakeTimer);
+  BehaviorContext c = ctxAt(0, 23, 30, true, false);  // night, dark
   send(b, c, EventType::Tap);
-  CHECK((b.whyAwake(c) & kAwakeRecentlyUsed) != 0);
-  c.timerActive = false;
+  CHECK(b.whyAwake(c) == kAwakeRecentlyUsed);
   runFor(b, c, 60 * 1000 + 1000);  // the light off at night: a minute is enough
   CHECK(b.activity() == Activity::DrowsySleep);
   CHECK(b.whyAwake(c) == 0);
-}
-
-TEST(TimerBlocksSleep) {
-  BehaviorEngine b;
-  b.begin(0, 1);
-  BehaviorContext c = ctxAt(0, 23, 30, true, false, true);
-  runFor(b, c, 20 * 60 * 1000);
-  CHECK(b.activity() == Activity::Idle);
 }
 
 TEST(MusicKeepsRobotFromFallingAsleep) {
@@ -262,7 +249,7 @@ TEST(HigherPriorityInterruptsLowerNot) {
   send(b, c, EventType::PersonMoved, 1.0f);  // lower priority: must not interrupt
   CHECK(b.activeReaction() == ReactionKind::StrongHit);
   c.now += 100;
-  send(b, c, EventType::TimerFinished);       // lower than strong hit
+  send(b, c, EventType::GentleShake);         // lower than strong hit
   CHECK(b.activeReaction() == ReactionKind::StrongHit);
 }
 

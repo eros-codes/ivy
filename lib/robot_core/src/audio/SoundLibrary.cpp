@@ -39,13 +39,6 @@ const ToneSeg kTrill[] = {
   {1000, 1000, 50, Wave::Sine, 0, 0, 0.8f},
   {1500, 1600, 80, Wave::Sine, 0, 0, 0.8f},
 };
-const ToneSeg kTimerAlert[] = {
-  {1200, 1200, 100, Wave::Triangle, 0, 0, 1.0f},
-  {0, 0, 60, Wave::Silence, 0, 0, 0},
-  {1200, 1200, 100, Wave::Triangle, 0, 0, 1.0f},
-  {0, 0, 60, Wave::Silence, 0, 0, 0},
-  {1600, 1600, 160, Wave::Triangle, 0, 0, 1.0f},
-};
 const ToneSeg kWake[] = {
   {400, 900, 300, Wave::Sine, 0, 0, 0.8f},
   {900, 1100, 100, Wave::Sine, 0, 0, 0.8f},
@@ -188,7 +181,7 @@ const ToneSeg kBirthdaySong[] = {
 };
 const SoundSpec kSpecs[static_cast<int>(SoundId::Count)] = {
   kNone,           SPEC(kHappy),      SPEC(kSad),  SPEC(kSurprise), SPEC(kConfused), SPEC(kDizzy),
-  SPEC(kAngry),    SPEC(kYawn),       SPEC(kTrill), SPEC(kTimerAlert), SPEC(kWake),
+  SPEC(kAngry),    SPEC(kYawn),       SPEC(kTrill), SPEC(kWake),
   SPEC(kWhee),     SPEC(kOof),        SPEC(kGiggle), SPEC(kHic),   SPEC(kPurrSnd),
   SPEC(kChomp),    SPEC(kYum),        SPEC(kBurp), SPEC(kScrub),    SPEC(kSing),     SPEC(kSparkle),
   SPEC(kHmph),     SPEC(kHuh),        SPEC(kBirthdaySong),
@@ -221,7 +214,6 @@ const char* soundName(SoundId id) {
     case SoundId::Angry: return "Angry";
     case SoundId::Yawn: return "Yawn";
     case SoundId::Trill: return "Trill";
-    case SoundId::TimerAlert: return "TimerAlert";
     case SoundId::Wake: return "Wake";
     case SoundId::Whee: return "Whee";
     case SoundId::Oof: return "Oof";

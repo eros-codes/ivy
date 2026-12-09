@@ -28,11 +28,8 @@ std::vector<Scene> scenes() {
     v.push_back({name, in, 1400});
   };
   tool("Clock", UiMode::Clock, [](UiView& u) { u.clockHour = 9; u.clockMinute = 41; });
-  tool("TimerSetup", UiMode::TimerSetup, [](UiView& u) { u.setupMinutes = 25; });
-  tool("Stopwatch", UiMode::Stopwatch, [](UiView& u) { u.stopwatchRunning = true; u.stopwatchElapsedMs = 3 * 60000 + 27400; });
   tool("Dice 5|2", UiMode::Dice, [](UiView& u) { u.toolResultVisible = true; u.diceValue = 5; u.diceValue2 = 2; });
   tool("CoinFlip", UiMode::CoinFlip, [](UiView& u) { u.toolResultVisible = true; u.coinHeads = true; });
-  tool("Dice (idle)", UiMode::Dice, [](UiView&) {});
 
   auto solo = [&](const char* name, uint8_t kind, uint8_t variant, uint32_t at) {
     FaceInput in;

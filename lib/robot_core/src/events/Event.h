@@ -25,8 +25,6 @@ enum class EventType : uint8_t {
   // audio
   MusicStarted,  // intensity: estimated BPM
   MusicStopped,
-  // timer
-  TimerFinished, // intensity: repeat index
   // being handled (IMU)
   Tossed,        // free fall right after a push upwards
   Dropped,       // free fall without a push
@@ -121,7 +119,6 @@ inline bool isStimulus(EventType t) {
     case EventType::PersonAppeared:
     case EventType::PersonMoved:
     case EventType::MusicStarted:
-    case EventType::TimerFinished:
       return true;
     default:
       return false;

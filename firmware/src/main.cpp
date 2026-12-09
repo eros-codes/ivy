@@ -197,14 +197,13 @@ void setup() {
     app::Console.println("  memory: first boot — hello, world!");
   }
   if (firstBoot) store.save(core.persistentState());  // born once: the next power-up is a normal one
-  core.askBirthdayIfUnknown();  // update 38: "BIRTHDAY?" once, a few seconds after starting (after the birth)
   if (firstBoot || fw::kIntroEveryBoot) core.playIntro(millis());
   // Update 43: born once — saved now, so switching it off within 10 minutes isn't a new birth
   if (firstBoot) saveMemory();
   static robot::RobotHost h(core, display, audioOut, haptics);
   host = &h;
   power.begin(PIN_TOUCH_HEAD, fw::kTouchActiveHigh);
-  app::startTasks({imu, &analog, &speaker, &camera, fw::kFaceDetection ? &faceDetector : nullptr});
+  app::startTasks({imu, &analog, &speaker, &camera, &faceDetector});  // update 52: FACE=1 / FACE=0
   // Update 45: SERVICE = this one start without the voice recogniser (Wi-Fi surely fits).
   const bool serviceStart = fw::kWifi && app::net::takeServiceMode();
   if (serviceStart) app::Console.println("SERVICE START: no voice commands this time - Wi-Fi + updates (RESTART: normal)");
@@ -230,6 +229,7 @@ void setup() {
   // The face on the screen comes first: this loop (robot + display, same core as the camera)
   // gets a higher priority than the vision task, which only uses the time left over.
   vTaskPrioritySet(nullptr, fw::kLoopPriority);
+  app::gStartupDone = true;  // update 52.1: only now may face detection take its memory
   console.setSpeaker(&speaker);
   console.setHaptics(&haptics);
   console.setDiary(&sleepDiary);
@@ -272,13 +272,6 @@ void loop() {
   core.setClockKnown(rtcClock.valid());
   core.setCalendarDay(rtcClock.calendarDay(now));
   host->step(now, rtcClock.secondsOfDay(now));
-  {  // update 38: the clock set by touch (hold the head on the clock)
-    int h = 0, m = 0;
-    if (core.takeClockSet(h, m)) {
-      const bool ok = rtcClock.setTimeOfDay(h, m, now);
-      app::Console.printf("clock set by touch: %02d:%02d %s\n", h, m, ok ? "" : "(RTC not found - kept in RAM only)");
-    }
-  }
   app::gBlowArmed = core.partyWantsBlow(now);
   haptics.poll();
   sleepDiary.sample(now, core);

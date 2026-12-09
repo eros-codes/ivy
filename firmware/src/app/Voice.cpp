@@ -243,6 +243,12 @@ bool begin() {
     else if (std::strstr(wn, "hiesp")) std::strcpy(gWakeName, "Hi ESP");
     else std::snprintf(gWakeName, sizeof(gWakeName), "%s", wn);
   }
+  // Update 52.2: as much of the front end as it can in PSRAM — the internal RAM it doesn't take is
+  // what face detection would need. (Says what it was set to, to know if this changed anything.)
+  Console.printf("voice: front end memory mode %d -> %d (3 = most of it in PSRAM)\n", static_cast<int>(cfg->memory_alloc_mode),
+                 static_cast<int>(AFE_MEMORY_ALLOC_MORE_PSRAM));
+  cfg->memory_alloc_mode = AFE_MEMORY_ALLOC_MORE_PSRAM;
+  const size_t inBefore = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   gAfe = esp_afe_handle_from_config(cfg);
   gAfeData = gAfe ? gAfe->create_from_config(cfg) : nullptr;
   afe_config_free(cfg);
@@ -281,8 +287,9 @@ bool begin() {
     return false;
   }
   gReady = true;
-  Console.printf("voice: ready - \"%s\" + %d phrases for %d commands (%lu ms)\n", gWakeName, added,
-                 static_cast<int>(robot::VoiceCommand::Count), static_cast<unsigned long>(millis() - t0));
+  Console.printf("voice: ready - \"%s\" + %d phrases for %d commands (%lu ms; took %u KB internal RAM)\n", gWakeName, added,
+                 static_cast<int>(robot::VoiceCommand::Count), static_cast<unsigned long>(millis() - t0),
+                 static_cast<unsigned>((inBefore - heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) / 1024));
   return true;
 }
 
@@ -306,7 +313,7 @@ void printStatus() {
   Console.printf("  two claps (the song) %lu times, %lu ignored as speech; claps heard in the last listening: %lu\n",
                  static_cast<unsigned long>(gClapSongs.load()), static_cast<unsigned long>(gClapsIgnored.load()),
                  static_cast<unsigned long>(gClapsHeard.load()));
-  Console.println("  commands: what time is it | stop the timer | roll the dice | flip a coin | dance | go to sleep |");
+  Console.println("  commands: what time is it | roll the dice | flip a coin | dance | go to sleep |");
   Console.println("            i love you | hello (hi, hey) | how are you | time to eat | eat breakfast/lunch/dinner |");
   Console.println("            eat pizza (toast, an egg, cereal, kebab, noodles, a burger, soup, salad) | take a bath |");
   Console.println("            read a book | drink some tea | start coding | draw something (a house, a cat, a flower,");

@@ -1,6 +1,6 @@
 // =============================================================================
 // FaceRenderer.h — رندر چهره: چشم‌های پارامتری، interpolation، پلک، نگاه،
-// zzz، ساعت، تایمر و جلوگیری از burn-in
+// zzz، ساعت، تاس، سکه و جلوگیری از burn-in
 // =============================================================================
 #pragma once
 #include <cstdint>
@@ -11,22 +11,14 @@
 
 namespace robot {
 
-// Birthday: the saved birthday (and setting it); BirthdayAsk: "BIRTHDAY?" after starting up (update 38)
-enum class UiMode : uint8_t { Face, Clock, TimerSetup, Stopwatch, Dice, CoinFlip, Birthday, BirthdayAsk };
+// Update 52: the only tools left are the ones a voice command shows for a moment (no touch menu,
+// no timer, stopwatch or setting numbers by touch any more).
+enum class UiMode : uint8_t { Face, Clock, Dice, CoinFlip };
 
 struct UiView {
   UiMode mode = UiMode::Face;
   int clockHour = 0;
   int clockMinute = 0;
-  int setupMinutes = 0;
-  float timerProgress = -1.0f;  // <0 → no timer bar
-  bool timerAlert = false;
-  bool timerRunning = false;
-  uint32_t timerRemainingMs = 0;
-  uint32_t stopwatchElapsedMs = 0;
-  bool stopwatchRunning = false;
-  uint32_t stopwatchLapMs = 0;
-  bool stopwatchLapVisible = false;
   int diceValue = 1;        // left eye
   int diceValue2 = 1;       // right eye: a second, independent die
   bool coinHeads = true;
@@ -35,12 +27,6 @@ struct UiView {
   bool batteryLow = false;
   int batteryBars = -1;        // update 47: the battery bar top left (0..4; -1 = no battery measured)
   bool batteryCharging = false;
-  // update 38: setting the clock / the birthday by touch
-  int editStage = 0;        // 0 = not setting; 1 = the left number (hour / month), 2 = the right one
-  int editA = 0, editB = 0; // the numbers being set (hour:minute, or month/day in the Persian calendar)
-  bool savedFlash = false;  // "SAVED" for a moment after it was saved
-  int birthdayMonth = 0;    // the saved birthday (0 = none yet)
-  int birthdayDay = 0;
 };
 
 struct FaceInput {
@@ -104,16 +90,12 @@ class FaceRenderer {
   void updateGaze(uint32_t now, float dtMs, const FaceInput& in);
   void drawFace(FrameBuffer& fb, uint32_t now, const FaceInput& in);
   static void drawZzz(FrameBuffer& fb, uint32_t now, int ox, int oy);
-  static void drawClock(FrameBuffer& fb, uint32_t now, const UiView& ui);
-  static void drawBirthday(FrameBuffer& fb, uint32_t now, const UiView& ui);
-  static void drawBirthdayAsk(FrameBuffer& fb, uint32_t now);
-  static void drawTimerSetup(FrameBuffer& fb, const UiView& ui);
-  static void drawStopwatch(FrameBuffer& fb, const UiView& ui);
+  static void drawClock(FrameBuffer& fb, const UiView& ui);
   static void drawDice(FrameBuffer& fb, uint32_t now, const UiView& ui);
   static void drawCoinFlip(FrameBuffer& fb, uint32_t now, const UiView& ui);
   static void drawFixedEyes(FrameBuffer& fb);
   static void drawNumericEyes(FrameBuffer& fb, const char* left, const char* right, bool colon,
-                              const char* footer, int textScale = 2, bool rightHasTenths = false);
+                              const char* footer, int textScale = 2);
   static void drawOverlays(FrameBuffer& fb, uint32_t now, const UiView& ui);
 
   EyeShape curL_{};

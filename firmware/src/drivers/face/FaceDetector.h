@@ -36,7 +36,11 @@ struct FaceBox {
 
 class FaceDetector {
  public:
-  bool begin();  // loads both models (call from the vision task); true if at least one works
+  // Loads ESPDet + MNP (call from the vision task); true if a detector works. Update 52.1: MSR,
+  // the other detector, loads only when setModel(MsrMnp) asks for it.
+  bool begin();
+  bool loadMsr();
+  void end();  // gives all the memory back (update 52.1: when too little internal RAM is left)
   bool ok() const { return has(model_) ; }
   bool has(FaceModel m) const { return m == FaceModel::Espdet ? espdetOk_ : msrOk_; }
   // Which model detect() uses. Falls back to the other one if this one didn't load.
@@ -57,7 +61,7 @@ class FaceDetector {
 
  private:
   void* impl_ = nullptr;
-  bool espdetOk_ = false, msrOk_ = false;
+  bool espdetOk_ = false, msrOk_ = false, mnpOk_ = false;
   float stage2_ = 0.5f;
   FaceModel model_ = FaceModel::Espdet;
   bool littleEndian_ = false;

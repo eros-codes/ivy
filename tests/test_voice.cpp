@@ -118,19 +118,23 @@ TEST(VoiceOpensTheClockDiceAndCoin) {
   CHECK(b.r.status().uiMode == UiMode::CoinFlip);
 }
 
-TEST(StopTheTimerCancelsItOrShrugs) {
+// Update 52: the clock, dice and coin go away by themselves, and a touch puts the face back.
+TEST(TheToolsGoAwayByThemselvesOrAtATouch) {
   Bot b;
-  b.r.ui().timer().enterSetup(b.now);
-  b.r.ui().timer().add(5, b.now);
-  CHECK(b.r.ui().timer().start(b.now));
-  b.run(500);
-  CHECK(b.r.status().timerState == TimerState::Running);
-  b.say(VoiceCommand::StopTimer);
-  CHECK(b.r.status().timerState == TimerState::Off);
-  CHECK(b.r.status().expression == Expression::Happy);
-  b.run(3000);
-  b.say(VoiceCommand::StopTimer);  // nothing to stop
-  CHECK(b.r.status().expression == Expression::Confused);
+  b.say(VoiceCommand::Time);
+  CHECK(b.r.status().uiMode == UiMode::Clock);
+  b.run(cfg::kUiModeIdleMs + 200);
+  CHECK(b.r.status().uiMode == UiMode::Face);
+  b.say(VoiceCommand::Dice);
+  CHECK(b.r.status().uiMode == UiMode::Dice);
+  b.run(cfg::kToolResultShowMs + 200);
+  CHECK(b.r.status().uiMode == UiMode::Face);
+  b.say(VoiceCommand::Time);
+  b.r.setTouch(true, false);
+  b.run(80);
+  b.r.setTouch(false, false);
+  b.run(100);
+  CHECK(b.r.status().uiMode == UiMode::Face);
 }
 
 TEST(DanceWithoutMusic) {
@@ -392,20 +396,6 @@ TEST(VoiceDiceAndCoinGoBackToTheFaceRightAfterTheResult) {
     b.run(cfg::kToolResultShowMs);
     CHECK(b.r.status().uiMode == UiMode::Face);
   }
-}
-
-TEST(TouchedAfterwardsTheDiceStayForAnotherRoll) {
-  Bot b;
-  b.say(VoiceCommand::Dice);
-  b.run(500);
-  for (int i = 0; i < 8; ++i) {  // a head tap: roll again (by hand now)
-    b.r.setTouch(true, false);
-    b.run(10);
-  }
-  b.r.setTouch(false, false);
-  b.run(600);
-  b.run(cfg::kToolResultShowMs);
-  CHECK(b.r.status().uiMode == UiMode::Dice);  // the usual few seconds for another tap
 }
 
 TEST(AnAskedForHobbyGoesOnEvenWhenTired) {

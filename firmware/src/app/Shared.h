@@ -79,6 +79,20 @@ void loadImuCal();   // from the flash (call from a task with its stack in inter
 bool saveImuCal();   // to the flash (or erased: back to the FirmwareConfig.h values)
 extern std::atomic<uint32_t> gFaceTries;
 extern std::atomic<uint32_t> gFaceHits;
+// Update 52: face detection on or off at any time (FACE=1 / FACE=0), kept in the flash (default:
+// kFaceDetection). The models load the first time it is switched on. FACE / PERF show its cost:
+extern std::atomic<bool> gFaceOn;
+void loadFaceOn();   // from the flash (a task with its stack in internal RAM)
+bool saveFaceOn();
+enum class FaceLoad : int { NotLoaded = 0, Loading = 1, Ready = 2, Failed = -1, NoRoom = -2 };
+extern std::atomic<bool> gStartupDone;               // voice and Wi-Fi have started (update 52.1)
+extern std::atomic<int> gFaceMinKb;                  // FACEMIN=: internal RAM it must find free (update 52.2)
+extern std::atomic<int> gFaceLoad;                   // FaceLoad
+extern std::atomic<int> gFaceLoadInternalKb;         // what loading the models took: internal RAM
+extern std::atomic<int> gFaceLoadPsramKb;            // ... and PSRAM
+extern std::atomic<uint32_t> gFaceAvgUs, gFaceMaxUs; // one detection, over the last 10 s
+extern std::atomic<float> gFaceTriesPerS, gFaceHitShare;
+extern std::atomic<float> gDisplayFps;               // frames to the screen per second, the last second
 extern std::atomic<int> gFaceModel;         // the face detector in use: 0 ESPDet, 1 MSR+MNP, -1 none
 extern std::atomic<int> gFaceModelRequest;  // FACEMODEL=… (-1 = nothing asked)
 // Camera diagnostics (update 17): raw frame dump, face detector test, exposure, thresholds.

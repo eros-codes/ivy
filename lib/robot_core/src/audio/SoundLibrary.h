@@ -16,7 +16,6 @@ enum class SoundId : uint8_t {
   Angry,
   Yawn,
   Trill,
-  TimerAlert,
   Wake,
   Whee,   // rising "wheee!" while flying
   Oof,    // short thud-sound after a fall

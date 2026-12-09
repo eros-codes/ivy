@@ -21,8 +21,6 @@ void Robot::begin(uint32_t now, uint32_t seed) {
   soundCount_ = 0;
   party_.skip(now);
   party_.poll(now, nullptr, 0);
-  questionDue_ = false;
-  clockSetPending_ = false;
   lastNoticedAt_ = 0;
   log("boot");
 }
@@ -36,7 +34,6 @@ void Robot::restoreState(const PersistentState& s) {
   bDay_ = ok ? s.birthdayDay : 0;
   bFlags_ = s.birthdayFlags;
   partyDay_ = s.partyDay;
-  ui_.setBirthday(bMonth_, bDay_);
   birthdayDirty_ = false;
 }
 
@@ -49,22 +46,12 @@ PersistentState Robot::persistentState() const {
   return s;
 }
 
-void Robot::askBirthdayIfUnknown() {
-  questionDue_ = bMonth_ == 0 && (bFlags_ & PersistentState::kBirthdayAsked) == 0;
-}
-
-void Robot::cancelBirthdayQuestion() {
-  questionDue_ = false;
-  ui_.closeBirthdayQuestion(now_);
-}
-
 void Robot::setBirthday(int month, int day) {
   if (month < 1 || month > 12 || day < 1 || day > jalaliMonthDays(0, month)) return;
   if (month != bMonth_ || day != bDay_) partyDay_ = 0;  // a new date: its party is still to come
   bMonth_ = month;
   bDay_ = day;
   bFlags_ |= PersistentState::kBirthdayAsked;
-  ui_.setBirthday(month, day);
   birthdayDirty_ = true;
   log("birthday %d/%d", month, day);
 }
@@ -73,7 +60,6 @@ void Robot::clearBirthday() {
   bMonth_ = bDay_ = 0;
   bFlags_ = 0;
   partyDay_ = 0;
-  ui_.setBirthday(0, 0);
   birthdayDirty_ = true;
 }
 
@@ -84,19 +70,10 @@ bool Robot::birthdayToday() const {
 
 void Robot::startParty(uint32_t now) {
   if (intro_.active()) return;
-  if (ui_.mode(now) != UiMode::Face) ui_.closeBirthdayQuestion(now);
   party_.start(now, soundDurationMs(SoundId::BirthdaySong));
   if (calendarDay_ != 0) partyDay_ = calendarDay_;
   birthdayDirty_ = true;
   log("birthday party!");
-}
-
-bool Robot::takeClockSet(int& hour, int& minute) {
-  if (!clockSetPending_) return false;
-  clockSetPending_ = false;
-  hour = setHour_;
-  minute = setMinute_;
-  return true;
 }
 
 // The party: its sounds and buzzes, when it starts, and what ends it early.
@@ -108,14 +85,14 @@ void Robot::partyStep(uint32_t now) {
     // it / spoke to it) while it isn't busy with something of its own.
     const bool someone = present_ || (lastNoticedAt_ != 0 && now - lastNoticedAt_ < cfg::kPartyNoticeMs);
     if (someone && awake && partyDay_ != calendarDay_ && birthdayToday() && !intro_.active() &&
-        ui_.mode(now) == UiMode::Face && ui_.timer().state() != TimerState::Alerting &&
+        ui_.mode(now) == UiMode::Face &&
         behavior_.activeReaction() == ReactionKind::None && behavior_.routine() == Routine::None &&
         behavior_.solo() == Solo::None && !behavior_.batteryCritical())
       startParty(now);
     if (!party_.active()) return;
   }
-  // It falls asleep, the battery is empty, or a timer rings (that must be heard): the party ends.
-  if (!awake || behavior_.batteryCritical() || ui_.timer().state() == TimerState::Alerting) party_.skip(now);
+  // It falls asleep or the battery is empty: the party ends.
+  if (!awake || behavior_.batteryCritical()) party_.skip(now);
   const float vol = BehaviorEngine::night(context()) ? cfg::kVolumeQuiet : cfg::kVolumeDay;
   PartyCue cues[8];
   const int n = party_.poll(now, cues, 8);
@@ -186,13 +163,11 @@ BehaviorContext Robot::context() const {
   c.darkNight = light_.darkFor(cfg::kNightDarkMs, now_);
   c.brightLong = light_.brightFor(cfg::kBrightBeforeWakeMs, now_);
   c.lightOn = light_.brightFor(cfg::kLightOnMs, now_);
-  c.timerActive = ui_.timer().active();
   c.toolActive = ui_.mode(now_) != UiMode::Face;
   c.toolInUse = ui_.toolInUse(now_) || party_.active();
   c.clockKnown = clockKnown_;
-  const bool uiOwnsTouch = ui_.blocksTouchBehavior();
-  c.headDown = !uiOwnsTouch && gestures_.headDown();
-  c.backDown = !uiOwnsTouch && gestures_.backDown();
+  c.headDown = gestures_.headDown();
+  c.backDown = gestures_.backDown();
   return c;
 }
 
@@ -223,13 +198,12 @@ void Robot::dispatch(Event e) {
       if (behavior_.activity() != Activity::Sleep) {
         // Still cross from a rude awakening, it only answers "I love you" (a "hmph" to the rest):
         // the clock, the dice and the coin stay shut too (update 35: they opened anyway, over the
-        // grumpy face). Stopping a timer always works.
+        // grumpy face).
         const bool cross = behavior_.wakeMood() == WakeMood::Upset;
         switch (static_cast<VoiceCommand>(static_cast<int>(e.intensity))) {
           case VoiceCommand::Time: if (!cross) ui_.voiceShowClock(now_); break;
           case VoiceCommand::Dice: if (!cross) ui_.voiceRollDice(now_); break;
           case VoiceCommand::Coin: if (!cross) ui_.voiceFlipCoin(now_); break;
-          case VoiceCommand::StopTimer: e.dirY = ui_.voiceStopTimer(now_) ? 1.0f : 0.0f; break;  // was there one?
           default: break;
         }
       }
@@ -312,13 +286,11 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
   Event bev;
   if (battery_.update(volts_, now, bev)) dispatch(bev);
 
-  // Touch → gestures → UI → behavior events.
-  ui_.setClockNow(static_cast<int>(secOfDay_ / 3600u), static_cast<int>((secOfDay_ / 60u) % 60u));
+  // Touch → gestures → behavior events.
   GestureEvent g[8];
   // Update 48: a touch ends a SAY: message (and still counts as a touch).
   if (message_.active(now) && (head_ || backPad())) message_.stop();
   const int ng = gestures_.update(now, head_, backPad(), g, 8);
-  ui_.updateTouchState(gestures_.headDown(), gestures_.backDown());
   if (ng > 0) lastNoticedAt_ = now ? now : 1;
   for (int i = 0; i < ng; ++i) {
     if (party_.active()) {  // update 38: the party owns the pads — holding the head ends it
@@ -335,39 +307,7 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
     const int ne = ui_.route(g[i], behavior_.activity(), now, ev, 4);
     for (int k = 0; k < ne; ++k) dispatch(ev[k]);
   }
-  if (ui_.takePettingSessionReset()) behavior_.cancelPettingSession(now);
-
-  // Update 38: what was set by touch, and the birthday question.
-  int ca = 0, cb = 0;
-  if (ui_.takeClockSet(ca, cb)) {
-    setHour_ = ca;
-    setMinute_ = cb;
-    clockSetPending_ = true;
-    secOfDay_ = static_cast<uint32_t>(ca * 3600 + cb * 60);
-    haveSec_ = false;  // a clock moved by hand is not midnight passing
-    log("clock set %02d:%02d", ca, cb);
-    queueSound(SoundId::Trill, 0.6f);
-  }
-  if (ui_.takeBirthdaySet(ca, cb)) {
-    setBirthday(ca, cb);
-    queueSound(SoundId::Happy, 0.8f);
-  }
-  if (ui_.takeBirthdayAsked() && (bFlags_ & PersistentState::kBirthdayAsked) == 0) {
-    bFlags_ |= PersistentState::kBirthdayAsked;
-    birthdayDirty_ = true;
-  }
-  if (questionDue_ && !intro_.active() && !party_.active() && now - begunAt_ >= cfg::kBirthdayAskDelayMs &&
-      ui_.mode(now) == UiMode::Face && ui_.timer().state() != TimerState::Alerting &&
-      (behavior_.activity() == Activity::Idle || behavior_.activity() == Activity::Engaged)) {
-    questionDue_ = false;
-    ui_.askBirthday(now);
-    log("asks for the birthday");
-  }
-
-  // Timer.
-  Event tev[2];
-  const int nt = ui_.update(now, tev, 2);
-  for (int i = 0; i < nt; ++i) dispatch(tev[i]);
+  ui_.update(now);  // the clock / dice / coin go away by themselves
 
   // Events posted by detectors.
   while (qCount_ > 0) {
@@ -380,7 +320,6 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
   const Activity before = behavior_.activity();
   behavior_.update(context());
   if (behavior_.activity() != before) log("-> %s", activityName(behavior_.activity()));
-  if (behavior_.activity() == Activity::Sleep) ui_.putAwayRunningStopwatch();  // (update 27)
 
   // Sounds: forward to the audio output and mute the music detector meanwhile.
   SoundRequest s;
@@ -539,9 +478,6 @@ RobotStatus Robot::status() const {
   s.arousal = behavior_.mood().arousal;
   s.energy = behavior_.mood().energy;
   s.uiMode = ui_.mode(now_);
-  s.timerState = ui_.timer().state();
-  s.timerRemainingMs = ui_.timer().remainingMs(now_);
-  s.setupMinutes = ui_.timer().setupMinutes();
   s.musicOn = behavior_.musicOn();
   s.personPresent = present_;
   s.lightAvailable = light_.available();

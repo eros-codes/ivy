@@ -128,6 +128,22 @@ void CameraInput::toGray160(const uint8_t* px, int width, int height, uint8_t* o
     }
 }
 
+void CameraInput::turnRgb565(const uint8_t* px, int width, int height, uint8_t* out, int rotate) {
+  if (width != 320 || height != 240) return;
+  constexpr int kTop = (320 - 180) / 2;
+  for (int y = 0; y < 180; ++y) {
+    const int v = kTop + y;
+    for (int u = 0; u < 240; ++u) {
+      const int sx = rotate == 90 ? v : 319 - v;
+      const int sy = rotate == 90 ? 239 - u : u;
+      const uint8_t* p = px + (sy * width + sx) * 2;
+      uint8_t* q = out + (y * 240 + u) * 2;
+      q[0] = p[0];
+      q[1] = p[1];
+    }
+  }
+}
+
 void CameraInput::toGray320(const uint8_t* px, int width, int height, uint8_t* out, bool le, int rotate) {
   if (width != 320 || height != 240) return;
   auto luma = [&](int x, int y) {

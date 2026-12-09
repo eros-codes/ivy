@@ -31,12 +31,41 @@ void printMic() {
   one("MIC", gMicSens.load(), gMicAgcDb.load());
   one("VMIC", gVoiceSens.load(), gVoiceAgcDb.load());
 }
+
+// Update 52: face detection - on or off, loaded, and what it costs (the camera task measures it).
+void printFace() {
+  const int load = gFaceLoad.load();
+  const char* state = load == static_cast<int>(FaceLoad::Ready)     ? "loaded"
+                      : load == static_cast<int>(FaceLoad::Loading) ? "loading"
+                      : load == static_cast<int>(FaceLoad::Failed)  ? "FAILED to load"
+                      : load == static_cast<int>(FaceLoad::NoRoom)  ? "not loaded: too little internal RAM (FACE=1 tries again)"
+                                                                    : "not loaded yet";
+  Console.printf("face detection: %s, models %s", gFaceOn.load() ? "ON" : "OFF", state);
+  if (load == static_cast<int>(FaceLoad::Ready))
+    Console.printf(" (%s; took %d KB internal RAM, %d KB PSRAM)", gFaceModel.load() == 0 ? "ESPDet-Pico" : "MSR+MNP",
+                   gFaceLoadInternalKb.load(), gFaceLoadPsramKb.load());
+  Console.println();
+  if (gFaceOn.load() && load == static_cast<int>(FaceLoad::Ready)) {
+    Console.printf("  last 10 s: %.1f tries/s, one takes %.0f ms on average (at most %.0f ms), a face in %.0f%% of them\n",
+                   gFaceTriesPerS.load(), gFaceAvgUs.load() / 1000.0f, gFaceMaxUs.load() / 1000.0f, gFaceHitShare.load() * 100.0f);
+    if (gFaceTriesPerS.load() == 0.0f) Console.println("  (no tries: the camera is off - nobody in front of it, or the robot is asleep)");
+  }
+}
+
+// Update 52: PERF - the robot's work right now, to see what face detection takes from the rest.
+void printPerf() {
+  Console.printf("screen: %.1f frames/s; camera: %s, one frame's motion step %.1f ms\n", gDisplayFps.load(),
+                 gCamState.load() == static_cast<int>(CamState::Running) ? "running" : "off", gVisionUs.load() / 1000.0f);
+  printFace();
+  printMemory();
+  voice::printStatus();
+}
 }  // namespace
 
 void SerialConsole::printHelp() {
   Console.println("commands (upper or lower case):");
-  Console.println("  T=YYYY-MM-DD HH:MM:SS   set the clock (or: hold the head on the clock screen)");
-  Console.println("  BDAY | BDAY=8-11 | BDAY=0  the birthday, Persian calendar month-day / set it / forget it (asks again)");
+  Console.println("  T=YYYY-MM-DD HH:MM:SS   set the clock");
+  Console.println("  BDAY | BDAY=8-11 | BDAY=0  the birthday, Persian calendar month-day / set it / forget it");
   Console.println("  PARTY | BLOW            the birthday party now / a fake blow on the candles");
   Console.println("  CAL=1 / CAL=0           stream raw sensor values / stop");
   Console.println("  STATUS | MEMORY | FORGET | NOSLEEP=1 | NOSLEEP=0");
@@ -61,6 +90,9 @@ void SerialConsole::printHelp() {
   Console.println("  CAMCLK=10 | CAMCLK=20   camera clock in MHz; 10 can help a long ribbon cable (until reset)");
   Console.println("  SAY: text               show the text on the screen for a few seconds (English; SAY: alone ends it)");
   Console.println("  SNAP                    the raw camera frame as text (tools/python/snap_decode.py makes a picture)");
+  Console.println("  FACE | FACE=1 | FACE=0   face detection: what it costs / on / off (remembered; on: copies tilt and smile)");
+  Console.println("  FACEMIN=40              face detection loads only with this many KB of internal RAM free (until reset; 70 normally)");
+  Console.println("  PERF                    what the robot's work costs right now: screen, camera, face detection, memory");
   Console.println("  FACETEST                Espressif's test picture + one camera frame through both face detectors (sit in front first)");
   Console.println("  AE=-2..2                camera exposure: darker .. brighter (until reset)");
   Console.println("  FACETHR=0.5,0.5         face detector score thresholds, stage 1 and 2 (until reset)");
@@ -265,7 +297,7 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
     Console.println("light sleep enabled");
   } else if (std::strcmp(line, "STATUS") == 0) {
     const robot::RobotStatus s = r.status();
-    Console.printf("firmware update %d\n", fw::kFirmwareUpdate);
+    Console.printf("firmware update %d; face detection %s\n", fw::kFirmwareUpdate, gFaceOn.load() ? "ON" : "off (FACE=1)");
     Console.printf("%02d:%02d:%02d state=%s face=%s v=%.2f a=%.2f e=%.2f battery=%.2fV (%d/4%s) light=%.2f music=%d person=%d lids=%.2f\n",
                   s.hour, s.minute, s.second, robot::activityName(s.activity), robot::expressionName(s.expression),
                   s.valence, s.arousal, s.energy, s.batteryVolts, s.batteryBars, s.batteryCharging ? ", charging" : "",
@@ -294,7 +326,7 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
     for (int i = r.logCount() - 1; i >= 0; --i) Console.printf("  %s\n", r.logLine(i));
   } else if (std::strcmp(line, "BDAY") == 0) {
     const robot::RobotStatus s = r.status();
-    if (s.birthdayMonth == 0) Console.println("birthday: not known (it asks after starting, or: BDAY=month-day, Persian)");
+    if (s.birthdayMonth == 0) Console.println("birthday: not known (BDAY=month-day, Persian calendar)");
     else Console.printf("birthday: %d-%d (Persian calendar)%s\n", s.birthdayMonth, s.birthdayDay, s.birthdayToday ? " - TODAY!" : "");
     const uint16_t today = clock.calendarDay(millis());
     if (today != 0) {
@@ -429,6 +461,26 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
   } else if (std::strcmp(line, "SNAP") == 0) {
     gRawSnapRequest = true;
     Console.println("SNAP: sending one frame (~20 s; needs the camera running: awake robot)...");
+  } else if (std::strcmp(line, "FACE") == 0) {
+    printFace();
+  } else if (std::strcmp(line, "FACE=1") == 0 || std::strcmp(line, "FACE=0") == 0) {
+    gFaceOn = line[5] == '1';
+    // (update 52.1) didn't fit / didn't load last time: FACE=1 tries again
+    if (gFaceOn.load() && gFaceLoad.load() < 0) gFaceLoad = static_cast<int>(FaceLoad::NotLoaded);
+    Console.printf("face detection %s %s\n", gFaceOn.load() ? "ON" : "OFF", saveFaceOn() ? "(saved)" : "(NOT saved - until reset)");
+    if (gFaceOn.load() && gFaceLoad.load() == static_cast<int>(FaceLoad::NotLoaded))
+      Console.println("  the models load in a moment (the camera must be on: someone in front of it). FACE in ~10 s shows the cost");
+  } else if (std::strncmp(line, "FACEMIN=", 8) == 0) {
+    const int kb = std::atoi(line + 8);
+    if (kb >= 20 && kb <= 200) {
+      gFaceMinKb = kb;
+      Console.printf("face detection loads with at least %d KB internal RAM free (until reset); it still gives the memory back "
+                     "if less than %d KB is left. FACE=1 to try now\n", kb, fw::kFaceKeepInternalKb);
+    } else {
+      Console.println("FACEMIN=20..200 (KB)");
+    }
+  } else if (std::strcmp(line, "PERF") == 0) {
+    printPerf();
   } else if (std::strcmp(line, "FACETEST") == 0) {
     gFaceTestRequest = true;
     Console.println("FACETEST: sit in front of the camera, looking at it...");

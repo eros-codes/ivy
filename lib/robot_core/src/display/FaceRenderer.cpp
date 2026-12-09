@@ -1,6 +1,5 @@
 #include "display/FaceRenderer.h"
 
-#include "display/BirthdayParty.h"
 
 #include <cmath>
 #include <initializer_list>
@@ -218,11 +217,7 @@ void FaceRenderer::render(uint32_t now, const FaceInput& in, FrameBuffer& fb) {
 
   fb.clear();
   switch (in.ui.mode) {
-    case UiMode::Clock: drawClock(fb, now, in.ui); break;
-    case UiMode::Birthday: drawBirthday(fb, now, in.ui); break;
-    case UiMode::BirthdayAsk: drawBirthdayAsk(fb, now); break;
-    case UiMode::TimerSetup: drawTimerSetup(fb, in.ui); break;
-    case UiMode::Stopwatch: drawStopwatch(fb, in.ui); break;
+    case UiMode::Clock: drawClock(fb, in.ui); break;
     case UiMode::Dice:
       if (in.ui.toolResultVisible) {
         drawDice(fb, now, in.ui);
@@ -704,7 +699,7 @@ void FaceRenderer::drawFixedEyes(FrameBuffer& fb) {
 }
 
 void FaceRenderer::drawNumericEyes(FrameBuffer& fb, const char* left, const char* right, bool colon,
-                                   const char* footer, int textScale, bool rightHasTenths) {
+                                   const char* footer, int textScale) {
   drawFixedEyes(fb);
 
   // The eyes are solid just like the normal face. Digits are knocked out in black,
@@ -718,14 +713,6 @@ void FaceRenderer::drawNumericEyes(FrameBuffer& fb, const char* left, const char
   drawKnockoutText(kLeftEyeX, left);
   drawKnockoutText(kRightEyeX, right);
 
-  if (rightHasTenths && textScale == 1) {
-    // The right eye contains SSx (seconds + tenths); a small black dot under the gap
-    // between the second and third digits makes it read as SS.x on the white eye.
-    const int width = FrameBuffer::textWidth(right, textScale);
-    const int textX = static_cast<int>(std::lround(kRightEyeX - width / 2.0f));
-    fb.fillRect(textX + 11, static_cast<int>(kEyeY) + 6, 2, 2, false);
-  }
-
   if (colon) {
     // The separator lives in the gap between the two original eyes.
     fb.fillRect(63, 25, 2, 2, true);
@@ -737,92 +724,11 @@ void FaceRenderer::drawNumericEyes(FrameBuffer& fb, const char* left, const char
   }
 }
 
-namespace {
-// The number being set blinks (shown 2 parts, hidden 1).
-bool editHidden(uint32_t now) { return (now / cfg::kEditBlinkMs) % 3u == 2u; }
-}  // namespace
-
-void FaceRenderer::drawClock(FrameBuffer& fb, uint32_t now, const UiView& ui) {
+void FaceRenderer::drawClock(FrameBuffer& fb, const UiView& ui) {
   char left[4], right[4];
-  if (ui.editStage != 0) {  // update 38: setting it by touch
-    std::snprintf(left, sizeof(left), "%02u", static_cast<unsigned>(ui.editA % 24));
-    std::snprintf(right, sizeof(right), "%02u", static_cast<unsigned>(ui.editB % 60));
-    const bool hide = editHidden(now);
-    drawNumericEyes(fb, ui.editStage == 1 && hide ? "" : left, ui.editStage == 2 && hide ? "" : right, true,
-                    ui.editStage == 1 ? "SET HOUR" : "SET MIN", 2);
-    return;
-  }
   std::snprintf(left, sizeof(left), "%02u", static_cast<unsigned>(ui.clockHour % 24));
   std::snprintf(right, sizeof(right), "%02u", static_cast<unsigned>(ui.clockMinute % 60));
-  drawNumericEyes(fb, left, right, true, ui.savedFlash ? "SAVED" : nullptr, 2);
-}
-
-// The birthday (Persian calendar): month in the left eye, day in the right, a "/" between.
-void FaceRenderer::drawBirthday(FrameBuffer& fb, uint32_t now, const UiView& ui) {
-  char left[4] = "--", right[4] = "--";
-  const char* footer = "HOLD HEAD: SET";
-  if (ui.editStage != 0) {
-    std::snprintf(left, sizeof(left), "%d", ui.editA);
-    std::snprintf(right, sizeof(right), "%d", ui.editB);
-    const bool hide = editHidden(now);
-    if (ui.editStage == 1 && hide) left[0] = '\0';
-    if (ui.editStage == 2 && hide) right[0] = '\0';
-    footer = ui.editStage == 1 ? "MONTH" : "DAY";
-  } else if (ui.birthdayMonth >= 1) {
-    std::snprintf(left, sizeof(left), "%d", ui.birthdayMonth);
-    std::snprintf(right, sizeof(right), "%d", ui.birthdayDay);
-    footer = ui.savedFlash ? "SAVED" : "BIRTHDAY";
-  }
-  drawNumericEyes(fb, left, right, false, footer, 2);
-  fb.line(66, 24, 62, 37);  // the "/" of a date, in the gap between the eyes
-}
-
-// Asked once after starting up: a small cake, "BIRTHDAY?", and how to answer.
-void FaceRenderer::drawBirthdayAsk(FrameBuffer& fb, uint32_t now) {
-  BirthdayParty::drawCake(fb, 64, 21, 3, now, true);
-  const char* q = "BIRTHDAY?";
-  fb.drawText((FrameBuffer::W - FrameBuffer::textWidth(q, 2)) / 2, 27, q, 2);
-  const char* hint = "HEAD:YES  BACK:NO";
-  fb.drawText((FrameBuffer::W - FrameBuffer::textWidth(hint, 1)) / 2, 54, hint, 1);
-}
-
-void FaceRenderer::drawTimerSetup(FrameBuffer& fb, const UiView& ui) {
-  char digits[4];
-  std::snprintf(digits, sizeof(digits), "%d", ui.setupMinutes);
-  const int len = static_cast<int>(std::char_traits<char>::length(digits));
-  char left[3] = "0";
-  char right[3] = "0";
-  if (len == 1) {
-    right[0] = digits[0]; right[1] = '\0';
-  } else if (len == 2) {
-    left[0] = digits[0]; left[1] = '\0';
-    right[0] = digits[1]; right[1] = '\0';
-  } else {
-    left[0] = digits[0]; left[1] = '\0';
-    right[0] = digits[1]; right[1] = digits[2]; right[2] = '\0';
-  }
-  // (update 36: "TIMER" underneath — two numbers alone said nothing; the stopwatch has its line)
-  drawNumericEyes(fb, left, right, false, "TIMER", 2);
-}
-
-void FaceRenderer::drawStopwatch(FrameBuffer& fb, const UiView& ui) {
-  const uint32_t shownMs = ui.stopwatchLapVisible ? ui.stopwatchLapMs : ui.stopwatchElapsedMs;
-  const uint32_t totalSeconds = shownMs / 1000u;
-  const uint32_t totalMinutes = totalSeconds / 60u;
-  const uint32_t seconds = totalSeconds % 60u;
-  const uint32_t tenths = (shownMs / 100u) % 10u;
-  char left[3], right[4];
-  bool showTenths = totalMinutes < 100u;
-  if (showTenths) {
-    std::snprintf(left, sizeof(left), "%02u", static_cast<unsigned>(totalMinutes));
-    std::snprintf(right, sizeof(right), "%02u%u", static_cast<unsigned>(seconds), static_cast<unsigned>(tenths));
-  } else {
-    const uint32_t hours = totalMinutes / 60u;
-    std::snprintf(left, sizeof(left), "%02u", static_cast<unsigned>(hours % 100u));
-    std::snprintf(right, sizeof(right), "%02u", static_cast<unsigned>(totalMinutes % 60u));
-  }
-  const char* footer = ui.stopwatchLapVisible ? "LAP" : (ui.stopwatchRunning ? "RUN" : "STOP");
-  drawNumericEyes(fb, left, right, true, footer, 1, showTenths);
+  drawNumericEyes(fb, left, right, true, nullptr, 2);
 }
 
 namespace {
@@ -884,12 +790,6 @@ void FaceRenderer::drawCoinFlip(FrameBuffer& fb, uint32_t now, const UiView& ui)
 }
 
 void FaceRenderer::drawOverlays(FrameBuffer& fb, uint32_t now, const UiView& ui) {
-  if (ui.timerAlert) {
-    if ((now / 250u) % 2u == 0u) fb.fillRect(0, 62, FrameBuffer::W, 2);
-  } else if (ui.timerProgress >= 0.0f && ui.mode == UiMode::Face) {
-    const int w = static_cast<int>(std::lround(clampf(ui.timerProgress, 0.0f, 1.0f) * FrameBuffer::W));
-    fb.fillRect(0, 62, w, 2);
-  }
   // Update 47: the battery, top left, always (once a battery is measured): 4 bars. Charging: the bars
   // fill up one by one, over and over. Low: it blinks.
   if (ui.batteryBars >= 0 && ui.mode == UiMode::Face) {

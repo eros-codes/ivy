@@ -1,4 +1,4 @@
-// Touch gestures + UI routing + timer (spec §3).
+// Touch gestures and how they reach the character (spec §3; update 52: no touch menu).
 #include "Robot.h"
 #include "TestHarness.h"
 #include "ui/GestureRecognizer.h"
@@ -139,140 +139,19 @@ struct Bot {
 };
 }  // namespace
 
-TEST(DoubleTapShowsClock) {
+// Update 52: touch is only for the character — a double tap opens nothing any more.
+TEST(DoubleTapsOpenNoTool) {
   Bot b;
+  b.run(2000);
   b.tapHead(2);
   b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Clock);
-  b.run(5500);
   CHECK(b.r.status().uiMode == UiMode::Face);
-}
-
-TEST(ToolNavigationTapsDoNotAwardPettingAffection) {
-  Bot b;
-  const float before = b.r.behavior().affection();
-  b.tapHead(2); b.run(1800);  // allow the physical touch session to close
-  CHECK(b.r.status().uiMode == UiMode::Clock);
-  CHECK_NEAR(b.r.behavior().affection(), before, 0.0001f);
-
-  Bot c;
-  const float beforeBack = c.r.behavior().affection();
-  c.tapBack(2); c.run(1800);
-  CHECK(c.r.status().uiMode == UiMode::Dice);
-  CHECK_NEAR(c.r.behavior().affection(), beforeBack, 0.0001f);
-}
-
-TEST(TimeToolNavigationCyclesClockTimerStopwatchFace) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Clock);
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::TimerSetup);
-  CHECK(b.r.status().setupMinutes == 0);  // the navigation double-tap is not counted as +5
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-  CHECK(b.r.status().timerState == TimerState::Off);
-}
-
-TEST(ChanceToolNavigationCyclesDiceCoinBirthdayFace) {  // update 38: the birthday after the coin
-  Bot b;
-  b.tapBack(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Dice);
-  b.tapBack(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::CoinFlip);
-  b.tapBack(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Birthday);
-  b.tapBack(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-}
-
-TEST(BackDoubleTapImmediatelyAfterHeadDoubleTapNavigatesToDice) {
-  Bot b;
-  b.tapHead(2); // finish the head sequence, but do not wait an extra idle interval
   b.tapBack(2);
   b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Dice);
-}
-
-TEST(BackDoubleTapAfterRecentSingleHeadTapStillNavigates) {
-  Bot b;
-  b.tapHead(1);
-  b.tapBack(2);
+  CHECK(b.r.status().uiMode == UiMode::Face);
+  b.tapHead(3);
   b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Dice);
-}
-
-TEST(PettingWhileInChanceToolReturnsToFace) {
-  Bot b;
-  b.tapBack(2);
-  b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Dice);
-
-  // A back hold is a pet. It should leave the tool mode and restore normal behavior.
-  b.run(1000, false, true);
   CHECK(b.r.status().uiMode == UiMode::Face);
-}
-
-TEST(TimerSetupAdjustsAndStartsOnlyOnHeadHold) {
-  Bot b;
-  b.tapHead(2); b.run(500);  // clock
-  b.tapHead(2); b.run(500);  // timer setup
-  CHECK(b.r.status().uiMode == UiMode::TimerSetup);
-  b.tapHeadSingle();
-  b.tapHeadSingle();
-  b.tapHeadSingle();
-  CHECK(b.r.status().setupMinutes == 15);
-  b.tapBackSingle();
-  CHECK(b.r.status().setupMinutes == 10);
-  CHECK(b.r.status().timerState == TimerState::Setup);
-  b.holdHead();
-  CHECK(b.r.status().timerState == TimerState::Running);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-  b.run(10 * 60 * 1000);
-  CHECK(b.r.status().timerState == TimerState::Alerting);
-  b.tapHeadSingle();
-  CHECK(b.r.status().timerState == TimerState::Off);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-}
-
-TEST(TimerSetupTimeoutCancelsInsteadOfStarting) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHeadSingle();
-  CHECK(b.r.status().setupMinutes == 5);
-  b.run(5200);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-  CHECK(b.r.status().timerState == TimerState::Off);
-}
-
-TEST(HeadHoldCancelsRunningTimer) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHeadSingle();
-  b.holdHead();
-  CHECK(b.r.status().timerState == TimerState::Running);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-  b.holdHead();
-  CHECK(b.r.status().timerState == TimerState::Off);
-}
-
-
-TEST(CancelingRunningTimerWithHeadHoldDoesNotAwardPetting) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHeadSingle();
-  b.holdHead();  // starts timer; the hold is a UI action, not petting
-  CHECK(b.r.status().timerState == TimerState::Running);
-  const float affectionBeforeCancel = b.r.behavior().affection();
-  b.holdHead();
-  CHECK(b.r.status().timerState == TimerState::Off);
-  b.run(1800);  // let any pending touch session settle
-  CHECK_NEAR(b.r.behavior().affection(), affectionBeforeCancel, 0.0001f);
 }
 
 TEST(SingleHeadTapOnFaceReactsLikeATap) {
@@ -288,115 +167,25 @@ TEST(SingleHeadTapOnFaceReactsLikeATap) {
   CHECK(b.r.status().uiMode == UiMode::Face);
 }
 
-TEST(DoubleHeadTapIsNotAlsoATap) {
+TEST(AQuickDoubleTapIsOneTouchForTheCharacter) {
   Bot b;
   b.run(2000);
   const int before = b.r.behavior().exportState().interactionsToday;
   b.tapHead(2);
   b.run(600);
-  CHECK(b.r.status().uiMode == UiMode::Clock);
-  CHECK(b.r.behavior().exportState().interactionsToday == before);
-}
-
-TEST(CancelingTimerLeavesNoPettingSmile) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHeadSingle();
-  b.holdHead();
-  CHECK(b.r.status().timerState == TimerState::Running);
-  b.run(6000);
-  b.holdHead();
-  CHECK(b.r.status().timerState == TimerState::Off);
-  b.run(300);
-  const Expression e = b.r.behavior().face(b.now).expr;
-  CHECK(e != Expression::Content && e != Expression::Happy);
-}
-
-TEST(TimerAlertAckByPetDoesNotStartPetting) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHeadSingle();
-  b.holdHead();
-  CHECK(b.r.status().timerState == TimerState::Running);
-  b.run(5 * 60 * 1000 + 500);
-  CHECK(b.r.status().timerState == TimerState::Alerting);
-  const uint32_t pets = b.r.behavior().exportState().totalPets;
-  b.run(3000, false, true);  // the hand on the back silences the alarm and stays there
-  CHECK(b.r.status().timerState == TimerState::Off);
-  CHECK(!b.r.behavior().face(b.now).blush);
-  b.run(2000);
-  CHECK(b.r.behavior().exportState().totalPets == pets);
-}
-
-TEST(RunningStopwatchAtNightKeepsTheRobotAwake) {
-  Bot b;
-  b.sec = 23 * 3600 + 30 * 60;
-  b.r.setLight(0.0f, true);
-  b.run(2000);
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  b.tapHeadSingle();  // start
-  b.run(12 * 60 * 1000);
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  CHECK(b.r.status().activity == Activity::Idle || b.r.status().activity == Activity::Engaged);
-}
-
-TEST(AForgottenStopwatchDoesntKeepItUpAllNight) {  // update 27
-  Bot b;
-  b.sec = 23 * 3600 + 30 * 60;
-  b.r.setLight(0.0f, true);
-  b.run(2000);
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  b.tapHeadSingle();  // start, and forget it
-  b.run(45 * 60 * 1000);
-  CHECK(b.r.status().activity == Activity::Sleep);
-  CHECK(b.r.status().uiMode == UiMode::Face);  // put away for the night...
-  CHECK(b.r.ui().view(b.now, 0, 0).stopwatchRunning);  // ...still counting
-}
-
-TEST(StopwatchRunsPersistsAndCanRecordLap) {
-  Bot b;
-  b.tapHead(2); b.run(500);  // Clock
-  b.tapHead(2); b.run(500);  // Timer setup
-  b.tapHead(2); b.run(500);  // Stopwatch; empty timer setup is discarded
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  b.tapHeadSingle();         // start
-  CHECK(b.r.ui().view(b.now, 12, 34).stopwatchRunning);
-  b.run(1500);
-  b.tapBackSingle();         // lap
-  auto v = b.r.ui().view(b.now, 12, 34);
-  CHECK(v.stopwatchLapVisible);
-  CHECK(v.stopwatchLapMs >= 1000 && v.stopwatchLapMs <= 2500);
-  b.tapHead(2);              // direct navigation to face while stopwatch keeps running
-  b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-  CHECK(b.r.ui().view(b.now, 12, 34).stopwatchRunning);
-  b.tapHead(2); b.run(500);  // clock
-  b.tapHead(2); b.run(500);  // timer view
-  b.tapHead(2); b.run(500);  // stopwatch again
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  b.run(6000);               // running stopwatch stays visible despite idle
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  b.tapHeadSingle();         // stop
-  CHECK(!b.r.ui().view(b.now, 12, 34).stopwatchRunning);
-  b.holdHead();              // reset while stopped
-  CHECK(b.r.ui().view(b.now, 12, 34).stopwatchElapsedMs == 0);
+  CHECK(b.r.behavior().exportState().interactionsToday == before + 1);
+  b.tapBack(2);
+  b.run(600);
+  CHECK(b.r.behavior().exportState().interactionsToday == before + 2);
 }
 
 TEST(TwoEyesAreTwoSeparateDice) {
   Bot b;
-  b.tapBack(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Dice);
+  b.run(500);
   int differ = 0;
   for (int i = 0; i < 12; ++i) {
-    b.tapHeadSingle();
+    b.r.ui().voiceRollDice(b.now);
+    CHECK(b.r.status().uiMode == UiMode::Dice);
     const auto v = b.r.ui().view(b.now, 12, 34);
     CHECK(v.diceValue >= 1 && v.diceValue <= 6);
     CHECK(v.diceValue2 >= 1 && v.diceValue2 <= 6);
@@ -406,113 +195,15 @@ TEST(TwoEyesAreTwoSeparateDice) {
   CHECK(differ >= 3);  // equal sometimes (1 in 6), different usually
 }
 
-TEST(DiceResultFadesButToolRemainsSelectedBriefly) {
+TEST(TheDiceResultShowsThenTheFaceComesBack) {
   Bot b;
-  b.tapBack(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Dice);
-  b.tapHeadSingle();
+  b.r.ui().voiceRollDice(b.now);
   auto v = b.r.ui().view(b.now, 12, 34);
   CHECK(v.toolResultVisible);
-  CHECK(v.diceValue >= 1 && v.diceValue <= 6);
-  b.run(2600);
-  v = b.r.ui().view(b.now, 12, 34);
-  CHECK(!v.toolResultVisible);
+  b.run(cfg::kToolResultShowMs - 200);
   CHECK(b.r.status().uiMode == UiMode::Dice);
-  b.run(2500);
+  b.run(400);
   CHECK(b.r.status().uiMode == UiMode::Face);
-}
-
-
-TEST(CrossFamilyDoubleTapSwitchesDirectlyToFirstTool) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Clock);
-  b.tapBack(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Dice);
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Clock);
-}
-
-TEST(StopwatchStoppedTimesOutButPreservesElapsedValue) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHeadSingle();  // start
-  b.run(1200);
-  b.tapHeadSingle();  // stop
-  const uint32_t stopped = b.r.ui().view(b.now, 12, 34).stopwatchElapsedMs;
-  CHECK(stopped >= 1000);
-  b.run(5200);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-  b.tapHead(2); b.run(500);  // clock
-  b.tapHead(2); b.run(500);  // timer setup
-  b.tapHead(2); b.run(500);  // stopwatch again
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  CHECK(b.r.ui().view(b.now, 12, 34).stopwatchElapsedMs == stopped);
-}
-
-TEST(TimerRunningIsNotOverwrittenWhenReenteringTimerTool) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  b.tapHead(2); b.run(500);
-  b.tapHeadSingle();
-  b.holdHead();
-  CHECK(b.r.status().timerState == TimerState::Running);
-  b.tapHead(2); b.run(500); // clock
-  b.tapHead(2); b.run(500); // timer view while existing timer runs
-  CHECK(b.r.status().uiMode == UiMode::TimerSetup);
-  CHECK(b.r.status().timerState == TimerState::Running);
-  CHECK(b.r.ui().view(b.now, 12, 34).timerRunning);
-}
-
-
-TEST(ClockIdleTimeoutRestartsAfterInteraction) {
-  Bot b;
-  b.tapHead(2); b.run(500);
-  CHECK(b.r.status().uiMode == UiMode::Clock);
-  b.run(3000);
-  b.tapBackSingle();
-  b.run(4000);
-  CHECK(b.r.status().uiMode == UiMode::Clock);
-  b.run(1300);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-}
-
-TEST(TimerAlertPreemptsOtherToolsAndAcknowledgementReturnsToFace) {
-  Bot b;
-  b.tapHead(2); b.run(500); // clock
-  b.tapHead(2); b.run(500); // timer setup
-  b.tapHeadSingle();        // 5 minutes
-  b.holdHead();             // start timer
-  CHECK(b.r.status().timerState == TimerState::Running);
-  b.tapHead(2); b.run(500); // clock
-  b.tapHead(2); b.run(500); // timer view while running
-  b.tapHead(2); b.run(500); // stopwatch
-  CHECK(b.r.status().uiMode == UiMode::Stopwatch);
-  b.run(5 * 60 * 1000);
-  CHECK(b.r.status().timerState == TimerState::Alerting);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-  b.tapBack(2); b.run(500); // this gesture acknowledges; it must not enter Dice
-  CHECK(b.r.status().timerState == TimerState::Off);
-  CHECK(b.r.status().uiMode == UiMode::Face);
-}
-
-TEST(CoinFlipCanBeRepeatedWithSingleHeadTap) {
-  Bot b;
-  b.tapBack(2); b.run(500); // Dice
-  b.tapBack(2); b.run(500); // Coin flip
-  CHECK(b.r.status().uiMode == UiMode::CoinFlip);
-  b.tapHeadSingle();
-  auto first = b.r.ui().view(b.now, 12, 34);
-  CHECK(first.toolResultVisible);
-  const uint32_t firstStart = first.toolAnimationStart;
-  b.run(900);
-  b.tapHeadSingle();
-  auto second = b.r.ui().view(b.now, 12, 34);
-  CHECK(second.toolResultVisible);
-  CHECK(second.toolAnimationStart != firstStart);
-  CHECK(b.r.status().uiMode == UiMode::CoinFlip);
 }
 
 TEST(RobotRendersSomething) {

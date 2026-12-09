@@ -20,7 +20,6 @@ enum class ReactionKind : uint8_t {
   StrongHit,
   PersonSeen,
   Music,
-  TimerAlert,
   Wake,
   Stir,
   Startled,
@@ -55,7 +54,7 @@ struct Reaction {
   bool stir = false;
 };
 
-// Spec §2 layer 3: strong hit > strong shake > timer alert > light hit / gentle shake
+// Spec §2 layer 3: strong hit > strong shake > light hit / gentle shake
 // > touch / pet > person > music > idle.
 uint8_t reactionPriority(ReactionKind k);
 const char* reactionName(ReactionKind k);

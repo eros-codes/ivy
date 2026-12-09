@@ -48,6 +48,22 @@ std::atomic<float> gShakeThr{0.0f};
 std::atomic<float> gMicSens{kMicSensAuto}, gVoiceSens{kMicSensAuto};
 std::atomic<float> gMicAgcDb{0.0f}, gVoiceAgcDb{0.0f};
 
+// Update 52: FACE=1 / FACE=0 (namespace "face"); nothing saved = kFaceDetection.
+void loadFaceOn() {
+  Preferences p;
+  if (!p.begin("face", true)) return;
+  gFaceOn = p.getBool("on", fw::kFaceDetection);
+  p.end();
+}
+
+bool saveFaceOn() {
+  Preferences p;
+  if (!p.begin("face", false)) return false;
+  const bool ok = p.putBool("on", gFaceOn.load()) > 0;
+  p.end();
+  return ok;
+}
+
 // Update 51: 0 (or nothing saved) = AUTO; 0.5..4 = a fixed sensitivity set with MIC= / VMIC=.
 void loadMicSens() {
   Preferences p;
@@ -111,6 +127,15 @@ bool saveImuCal() {
 std::atomic<int> gCamFps{0};
 std::atomic<uint32_t> gFaceTries{0};
 std::atomic<uint32_t> gFaceHits{0};
+std::atomic<bool> gFaceOn{fw::kFaceDetection};
+std::atomic<bool> gStartupDone{false};
+std::atomic<int> gFaceMinKb{fw::kFaceMinInternalKb};
+std::atomic<int> gFaceLoad{static_cast<int>(FaceLoad::NotLoaded)};
+std::atomic<int> gFaceLoadInternalKb{0};
+std::atomic<int> gFaceLoadPsramKb{0};
+std::atomic<uint32_t> gFaceAvgUs{0}, gFaceMaxUs{0};
+std::atomic<float> gFaceTriesPerS{0.0f}, gFaceHitShare{0.0f};
+std::atomic<float> gDisplayFps{0.0f};
 std::atomic<int> gFaceModel{-1};
 std::atomic<int> gFaceModelRequest{-1};
 std::atomic<bool> gRawSnapRequest{false};

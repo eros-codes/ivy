@@ -5,7 +5,6 @@ namespace robot {
 const char* voiceCommandName(VoiceCommand c) {
   switch (c) {
     case VoiceCommand::Time: return "what time is it";
-    case VoiceCommand::StopTimer: return "stop the timer";
     case VoiceCommand::Dice: return "roll the dice";
     case VoiceCommand::Coin: return "flip a coin";
     case VoiceCommand::Dance: return "dance";
@@ -58,10 +57,6 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Time, "show me the time", nullptr},
     {VoiceCommand::Time, "show the clock", nullptr},
     // stop the timer
-    {VoiceCommand::StopTimer, "stop the timer", nullptr},
-    {VoiceCommand::StopTimer, "cancel the timer", nullptr},
-    {VoiceCommand::StopTimer, "turn off the timer", nullptr},
-    {VoiceCommand::StopTimer, "stop the alarm", nullptr},
     // roll the dice
     {VoiceCommand::Dice, "roll the dice", nullptr},
     {VoiceCommand::Dice, "roll a dice", nullptr},

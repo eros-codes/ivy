@@ -123,7 +123,6 @@ uint16_t BehaviorEngine::whyAwake(const BehaviorContext& ctx) const {
                                                            : cfg::kIdleBeforeSleepMs;
   if (now - lastInteraction_ < idleNeed || ctx.toolInUse) why |= kAwakeRecentlyUsed;
   if (needAlone(ctx) && !(!havePerson_ || now - lastPersonAt_ >= cfg::kNapNoPersonMs)) why |= kAwakeSomeoneAround;
-  if (ctx.timerActive) why |= kAwakeTimer;
   if (music_) why |= kAwakeMusic;
   if (routine_ != Routine::None) why |= kAwakeRoutine;
   if (wake_ != WakeMood::None) why |= kAwakeWakingUp;
@@ -386,7 +385,7 @@ bool BehaviorEngine::react(ReactionKind kind, Expression expr, uint32_t durMs, S
     SoundRequest req;
     req.id = snd;
     req.pitch = rng_.uniform(0.9f, 1.1f);
-    req.volume = clampf((kind == ReactionKind::TimerAlert ? 1.0f : volumeFor(ctx)) * volMul, 0.0f, 1.0f);
+    req.volume = clampf(volumeFor(ctx) * volMul, 0.0f, 1.0f);
     if (soundCount_ < kSoundQ) sounds_[soundCount_++] = req;
     else sounds_[kSoundQ - 1] = req;
   }
@@ -569,11 +568,11 @@ void BehaviorEngine::debugHiccups(uint32_t now) {
 void BehaviorEngine::updateSolo(const BehaviorContext& ctx) {
   const uint32_t now = ctx.now;
   const bool awake = state_ == Activity::Idle || state_ == Activity::Engaged;
-  // Asked for by voice (update 25): it keeps at it even if it's tired, a song plays, a timer
-  // runs or it has only just woken up.
+  // Asked for by voice (update 25): it keeps at it even if it's tired, a song plays or it has
+  // only just woken up.
   const bool asked = soloAsked_;
   const bool canSolo = awake && (wake_ == WakeMood::None || (asked && wake_ == WakeMood::Drowsy)) &&
-                       (!music_ || asked) && (!ctx.timerActive || asked) && !ctx.toolActive && !petActive_ &&
+                       (!music_ || asked) && !ctx.toolActive && !petActive_ &&
                        hiccupsLeft_ == 0 && !upsideDown_ && (!isSleepTime(ctx) || asked) && !batteryCritical_ &&
                        routine_ == Routine::None;
   if (solo_ != Solo::None) {
@@ -692,16 +691,6 @@ void BehaviorEngine::updatePetting(const BehaviorContext& ctx, float dtMs) {
   }
 }
 
-void BehaviorEngine::cancelPettingSession(uint32_t now) {
-  petActive_ = false;
-  petAccumMs_ = 0.0f;
-  awardReached_ = false;
-  lastHeartAt_ = 0;
-  touchHead_ = touchBack_ = false;  // no "hand left" smile when it is released
-  if (anyAfterglow_) afterglowUntil_ = now;
-  if (reactions_.active() && reactions_.current().kind == ReactionKind::Pet) reactions_.clear();
-}
-
 // --------------------------------------------------------------- mood ------
 void BehaviorEngine::applyMood(const Event& e, float hab, float sens) {
   const float cap = energyCap();
@@ -716,7 +705,6 @@ void BehaviorEngine::applyMood(const Event& e, float hab, float sens) {
     case EventType::StrongShake: mood_.add(-0.1f * sens, 0.4f, 0.0f, cap); break;
     case EventType::LightHit: mood_.add(-0.15f * sens, 0.3f, 0.0f, cap); break;
     case EventType::StrongHit: mood_.add(-0.35f * sens, 0.5f, 0.0f, cap); break;
-    case EventType::TimerFinished: mood_.add(0.0f, 0.2f, 0.0f, cap); break;
     default: break;
   }
 }
@@ -916,12 +904,6 @@ void BehaviorEngine::handle(const Event& e, const BehaviorContext& ctx) {
     peek_ = false;
     if (e.intensity > 0.5f)
       react(ReactionKind::PeekGiveUp, Expression::Sad, cfg::kDurPeekGiveUp, SoundId::None, HapticId::None, ctx);
-    return;
-  }
-
-  if (t == EventType::TimerFinished) {
-    react(ReactionKind::TimerAlert, Expression::Excited, cfg::kDurTimerAlert, SoundId::TimerAlert,
-          HapticId::Excite, ctx);
     return;
   }
 
@@ -1134,7 +1116,7 @@ void BehaviorEngine::handleAwake(const Event& e, const BehaviorContext& ctx, boo
 }
 
 // Voice commands (update 24). Awake (or just woken from dozing off) — the microphone is off in
-// sleep. The tools (clock, dice, coin, timer) are opened by Robot; here the face answers.
+// sleep. The tools (clock, dice, coin) are opened by Robot; here the face answers.
 void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
   const uint32_t now = ctx.now;
   const bool personKnown = havePerson_ && now - lastPersonAt_ <= cfg::kFaceMemoryMs;
@@ -1183,10 +1165,6 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
     case VoiceCommand::Coin:  // the tool is on the screen: a small "okay!"
       react(ReactionKind::Voice, Expression::Happy, 800, SoundId::Happy, HapticId::None, ctx, 0.6f);
       break;
-    case VoiceCommand::StopTimer:
-      if (e.dirY > 0.5f) react(ReactionKind::Voice, Expression::Happy, cfg::kDurHappy, SoundId::Happy, HapticId::None, ctx, 0.7f);
-      else react(ReactionKind::Voice, Expression::Confused, cfg::kDurConfused, SoundId::Confused, HapticId::None, ctx, 0.6f);
-      break;  // (no timer to stop: a shrug)
     case VoiceCommand::Dance:
       dropCurrentTask(now);  // (update 25: a meal or a bath stops too — it was asked)
       danceUntil_ = now + cfg::kVoiceDanceMs;
@@ -1467,8 +1445,7 @@ void BehaviorEngine::update(const BehaviorContext& ctx) {
       if (now - lastStimulus_ >= cfg::kEngagedTimeoutMs) enter(Activity::Idle, now);
       [[fallthrough]];  // an engaged robot can still get sleepy
     case Activity::Idle: {
-      // Using the clock / stopwatch is company too — but not a stopwatch left running on the
-      // screen with nobody touching it (update 27: that kept it awake all night).
+      // Asking for the clock, the dice or the coin is company too.
       if (ctx.toolInUse) lastInteraction_ = now;
       // The conditions are the ones whyAwake() reports (a nap / the night with the light on
       // also waits until nobody has moved about for a while; it finishes its dinner / bath).
@@ -1487,7 +1464,7 @@ void BehaviorEngine::update(const BehaviorContext& ctx) {
       }
       // A song keeps it from dozing off — unless you told it to go to sleep (update 34: it then
       // stayed half asleep for as long as the music played).
-      if (ctx.timerActive || (music_ && !voiceSleep_)) {
+      if (music_ && !voiceSleep_) {
         const uint32_t hold = now + cfg::kDrowsyBeforeSleepMs;
         if (static_cast<int32_t>(hold - drowsyDeadline_) > 0) drowsyDeadline_ = hold;
       } else if (static_cast<int32_t>(now - drowsyDeadline_) >= 0) {

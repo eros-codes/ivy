@@ -46,7 +46,7 @@ void SleepDiary::printWhy(uint16_t why) {
     return;
   }
   static const char* const kNames[] = {"not-sleep-time(light on before 2:00, not tired)", "used-recently", "someone-around",
-                                       "timer", "music", "meal/bath", "just-woken"};
+                                       "-", "music", "meal/bath", "just-woken"};
   bool first = true;
   for (int i = 0; i < 7; ++i)
     if (why & (1u << i)) {

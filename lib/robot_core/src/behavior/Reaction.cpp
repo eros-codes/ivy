@@ -17,7 +17,6 @@ uint8_t reactionPriority(ReactionKind k) {
     case ReactionKind::MissedYou: return 4;
     case ReactionKind::Relief: return 4;
     case ReactionKind::Lonely: return 1;
-    case ReactionKind::TimerAlert: return 6;
     case ReactionKind::LightHit: return 5;
     case ReactionKind::GentleShake: return 5;
     case ReactionKind::Touch: return 4;
@@ -51,7 +50,6 @@ const char* reactionName(ReactionKind k) {
     case ReactionKind::StrongHit: return "StrongHit";
     case ReactionKind::PersonSeen: return "PersonSeen";
     case ReactionKind::Music: return "Music";
-    case ReactionKind::TimerAlert: return "TimerAlert";
     case ReactionKind::Wake: return "Wake";
     case ReactionKind::Stir: return "Stir";
     case ReactionKind::Startled: return "Startled";
@@ -81,7 +79,7 @@ bool ReactionPlayer::tryStart(const Reaction& r, uint32_t now) {
   if (active_ && cur_.priority > r.priority) return false;
   const int k = static_cast<int>(r.kind);
   const bool isHit = r.kind == ReactionKind::LightHit || r.kind == ReactionKind::StrongHit ||
-                     r.kind == ReactionKind::Startled || r.kind == ReactionKind::TimerAlert ||
+                     r.kind == ReactionKind::Startled ||
                      r.kind == ReactionKind::Toss || r.kind == ReactionKind::Drop ||
                      r.kind == ReactionKind::Landing || r.kind == ReactionKind::Voice;
   if (!isHit && started_[k] && now - lastStart_[k] < cfg::kReactionCooldownMs) return false;

@@ -181,11 +181,13 @@ void analogTask(void*) {
     // every Nth frame made the ~160 BPM tick in the real log (8 fps / 3). When that rhythm
     // changes (nobody around → fewer frames, drowsy), tell the detector: it expects the new
     // face-detection tick at once and learns any other tick again, so it never dances to it.
-    const int rhythm = (h.cameraOn && dev.camera != nullptr) ? h.cameraFps : 0;
+    // (update 52: face detection can be switched on and off at any time - that changes it too)
+    const bool faceTick = gFaceOn.load() && gFaceLoad.load() == static_cast<int>(FaceLoad::Ready);
+    const int rhythm = (h.cameraOn && dev.camera != nullptr) ? h.cameraFps * 2 + (faceTick ? 1 : 0) : 0;
     if (listening && rhythm != camRhythm) {
       camRhythm = rhythm;
       float tick = 0.0f;
-      if (rhythm > 0 && fw::kFaceDetection && fw::kFaceEveryNFrames > 0) tick = rhythm * 60.0f / fw::kFaceEveryNFrames;
+      if (rhythm > 0 && faceTick && fw::kFaceEveryNFrames > 0) tick = (rhythm / 2) * 60.0f / fw::kFaceEveryNFrames;
       detector.roomRhythmChanged(&tick, tick > 0.0f ? 1 : 0);
     }
     // Update 51: MIC= / VMIC= (0 = AUTO) and what holds the automatic gain still: music being
@@ -535,13 +537,31 @@ void visionTask(void*) {
     vTaskDelete(nullptr);
     return;
   }
-  if (dev.face) {
+  // Update 52: the face models load the first time face detection is on (FACE=1), not at start.
+  auto loadFace = [&]() {
+    const size_t in0 = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const size_t ps0 = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    if (in0 < static_cast<size_t>(gFaceMinKb.load()) * 1024) {  // (update 52.1; FACEMIN= since 52.2)
+      Console.printf("face detection: not loaded - only %u KB internal RAM free, it needs %d (voice and Wi-Fi come first; FACEMIN=)\n",
+                     static_cast<unsigned>(in0 / 1024), gFaceMinKb.load());
+      gFaceLoad = static_cast<int>(FaceLoad::NoRoom);
+      return;
+    }
+    gFaceLoad = static_cast<int>(FaceLoad::Loading);
+    const uint32_t t0 = millis();
     // The models are made of many small parts; normally anything under 4 KB goes to internal RAM,
-    // which is scarce. While they load, small parts go to PSRAM too.
-    heap_caps_malloc_extmem_enable(64);
+    // which is scarce. While they load, even small parts go to PSRAM (update 52.1: from 16 bytes up;
+    // with 64, 56 KB still went to internal RAM).
+    heap_caps_malloc_extmem_enable(16);
     const bool faceOk = dev.face->begin();
     heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
-    Console.printf("face detector %s\n", faceOk ? "ready" : "failed to load (motion only)");
+    const size_t in1 = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const size_t ps1 = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    gFaceLoadInternalKb = in0 > in1 ? static_cast<int>((in0 - in1) / 1024) : 0;
+    gFaceLoadPsramKb = ps0 > ps1 ? static_cast<int>((ps0 - ps1) / 1024) : 0;
+    Console.printf("face detector %s (%lu ms; took %d KB internal RAM, %d KB PSRAM)\n",
+                   faceOk ? "ready" : "failed to load (motion only)", static_cast<unsigned long>(millis() - t0),
+                   gFaceLoadInternalKb.load(), gFaceLoadPsramKb.load());
     dev.face->setLittleEndian(fw::kCamRgb565LittleEndian);
     gFaceThr1 = fw::kFaceStage1Score;
     gFaceThr2 = fw::kFaceStage2Score;
@@ -551,12 +571,25 @@ void visionTask(void*) {
     Console.printf("face detectors: ESPDet-Pico %s, MSR+MNP %s; using %s\n", dev.face->has(drv::FaceModel::Espdet) ? "ok" : "FAILED",
                    dev.face->has(drv::FaceModel::MsrMnp) ? "ok" : "FAILED",
                    dev.face->ok() ? drv::faceModelName(dev.face->model()) : "none");
-  }
+    printMemory();
+    if (dev.face->ok() && in1 < static_cast<size_t>(fw::kFaceKeepInternalKb) * 1024) {  // (update 52.1)
+      dev.face->end();
+      Console.printf("face detection: given back - it left only %u KB internal RAM (voice and Wi-Fi need more)\n",
+                     static_cast<unsigned>(in1 / 1024));
+      printMemory();
+      gFaceLoad = static_cast<int>(FaceLoad::NoRoom);
+      return;
+    }
+    gFaceLoad = static_cast<int>(dev.face->ok() ? FaceLoad::Ready : FaceLoad::Failed);
+  };
+  bool faceWasOn = false;
+  uint64_t faceSumUs = 0;
+  uint32_t faceN = 0, faceHitsN = 0, faceMaxUs = 0, faceWindowAt = millis();
   // With a motion sensor, only it says when the camera moves (update 17).
   vision->setImageEgo(dev.imu == nullptr);
   Console.printf("vision: %u bytes in %s RAM\n", static_cast<unsigned>(sizeof(robot::VisionPipeline)),
                  gVisionInternal ? "internal" : "PSRAM");
-  if (!dev.face) Console.println("vision: movement only (face detection off: kFaceDetection)");
+  if (!dev.face || !gFaceOn.load()) Console.println("vision: movement only (face detection off: FACE=1 to try it)");
   printMemory();
   uint32_t perfAt = millis(), perfFrames = gDisplayFrames.load();
   gCamVFlip = fw::kCamVFlip;
@@ -566,6 +599,21 @@ void visionTask(void*) {
   dev.camera->setXclkMhz(gCamClkMhz.load());
   uint32_t faceStatAt = millis();
   int rotate = gCamRotate.load();
+  // Update 52.1: the camera is turned (ROTATE): the face detector gets the turned picture too —
+  // the same middle part the motion detector sees (update 52 gave it the picture lying on its
+  // side, and the models only find upright faces).
+  uint8_t* faceTurned = nullptr;
+  auto facePicture = [&](const uint8_t* rgb, int w, int h, int& outW, int& outH) -> const uint8_t* {
+    outW = w;
+    outH = h;
+    if (rotate != 90 && rotate != -90) return rgb;
+    if (!faceTurned) faceTurned = static_cast<uint8_t*>(heap_caps_malloc(240 * 180 * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!faceTurned) return rgb;
+    drv::CameraInput::turnRgb565(rgb, w, h, faceTurned, rotate);
+    outW = 240;
+    outH = 180;
+    return faceTurned;
+  };
   uint32_t lastLiveAt = 0;
   for (;;) {
     if (gCamVFlip.load() != vflip || gCamHMirror.load() != hmirror) {
@@ -591,13 +639,38 @@ void visionTask(void*) {
     int k = vision->update(now, ev, 8);
     for (int j = 0; j < k; ++j) postEvent(ev[j]);
     if (gAeChanged.exchange(false)) dev.camera->setAeLevel(gAeLevel.load());
+    // Update 52: FACE=1 / FACE=0 at any time.
+    const bool faceOn = dev.face && gFaceOn.load();
+    if (faceOn && gStartupDone.load() && gFaceLoad.load() == static_cast<int>(FaceLoad::NotLoaded)) loadFace();
+    if (faceWasOn && !faceOn) vision->reset();  // the last face seen is not there any more
+    faceWasOn = faceOn;
+    if (now - faceWindowAt >= 10000) {  // FACE / PERF: what one detection costs, over 10 s
+      gFaceAvgUs = faceN ? static_cast<uint32_t>(faceSumUs / faceN) : 0;
+      gFaceMaxUs = faceMaxUs;
+      gFaceTriesPerS = faceN * 1000.0f / (now - faceWindowAt);
+      gFaceHitShare = faceN ? static_cast<float>(faceHitsN) / faceN : 0.0f;
+      faceSumUs = 0;
+      faceN = faceHitsN = faceMaxUs = 0;
+      faceWindowAt = now;
+    }
     if (gFaceThrChanged.exchange(false) && dev.face && dev.face->ok())
       dev.face->setThresholds(gFaceThr1.load(), gFaceThr2.load());
     const int wantModel = gFaceModelRequest.exchange(-1);
     if (wantModel >= 0 && dev.face) {
-      dev.face->setModel(static_cast<drv::FaceModel>(wantModel));
+      // (update 52.1) MSR loads only now - and only with room for it in the internal RAM
+      const bool needsLoad = wantModel == static_cast<int>(drv::FaceModel::MsrMnp) && !dev.face->has(drv::FaceModel::MsrMnp);
+      const size_t freeIn = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+      if (needsLoad && (gFaceLoad.load() != static_cast<int>(FaceLoad::Ready) ||
+                        freeIn < static_cast<size_t>(gFaceMinKb.load()) * 1024)) {
+        Console.printf("face detector: MSR not loaded - %u KB internal RAM free, it needs %d (or FACE=1 first)\n",
+                       static_cast<unsigned>(freeIn / 1024), gFaceMinKb.load());
+      } else {
+        heap_caps_malloc_extmem_enable(16);
+        dev.face->setModel(static_cast<drv::FaceModel>(wantModel));
+        heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
+      }
       gFaceModel = dev.face->ok() ? static_cast<int>(dev.face->model()) : -1;
-      if (dev.face->model() != static_cast<drv::FaceModel>(wantModel))
+      if (dev.face->ok() && dev.face->model() != static_cast<drv::FaceModel>(wantModel))
         Console.printf("face detector: %s is not available, staying with %s\n",
                        drv::faceModelName(static_cast<drv::FaceModel>(wantModel)), drv::faceModelName(dev.face->model()));
     }
@@ -611,6 +684,7 @@ void visionTask(void*) {
     }
     if (now - perfAt >= 1000) {  // PERF: display frames per second, ms of the last vision / face step
       const uint32_t frames = gDisplayFrames.load();
+      gDisplayFps = (frames - perfFrames) * 1000.0f / (now - perfAt);
       if (gCalibration.load())
         Console.printf("PERF,%.1f,%.1f,%.1f,%d\n", (frames - perfFrames) * 1000.0f / (now - perfAt),
                        gVisionUs.load() / 1000.0f, gFaceUs.load() / 1000.0f, gVisionInternal ? 1 : 0);
@@ -704,14 +778,20 @@ void visionTask(void*) {
       }
 
       // Where is the face? (only WHERE — nothing is stored, nobody is recognised)
-      if (fw::kFaceEveryNFrames > 0 && dev.face && dev.face->ok() && ++frameNo % fw::kFaceEveryNFrames == 0) {
+      if (fw::kFaceEveryNFrames > 0 && faceOn && dev.face->ok() && ++frameNo % fw::kFaceEveryNFrames == 0) {
         drv::FaceBox f;
         const uint32_t t = millis();
         ++gFaceTries;
         const uint32_t f0 = micros();
-        const bool found = dev.face->detect(rgb, w, h, f);
+        int faceW = w, faceH = h;
+        const uint8_t* facePx = facePicture(rgb, w, h, faceW, faceH);
+        const bool found = dev.face->detect(facePx, faceW, faceH, f);
         gFaceUs = micros() - f0;
         if (found) ++gFaceHits;
+        faceSumUs += gFaceUs.load();
+        ++faceN;
+        faceHitsN += found ? 1 : 0;
+        if (gFaceUs.load() > faceMaxUs) faceMaxUs = gFaceUs.load();
         robot::FaceObs o;
         o.cx = f.cx;
         o.cy = f.cy;
@@ -743,10 +823,11 @@ void visionTask(void*) {
       dev.camera->withFrame([&](const uint8_t* rgb, int w, int h) {
         const bool le = fw::kCamRgb565LittleEndian;
         if (snap) dumpFrame(rgb, w, h, le);
-        if (test && dev.face && dev.face->ok()) faceTest(*dev.face, rgb, w, h, le);
+        int faceW = w, faceH = h;
+        const uint8_t* facePx = test ? facePicture(rgb, w, h, faceW, faceH) : rgb;
+        if (test && faceOn && dev.face->ok()) faceTest(*dev.face, facePx, faceW, faceH, le);
         else if (test)
-          Console.println(fw::kFaceDetection ? "FACETEST: face detector not available"
-                                             : "FACETEST: face detection is off (kFaceDetection in FirmwareConfig.h)");
+          Console.println(faceOn ? "FACETEST: face detector not available" : "FACETEST: face detection is off (FACE=1)");
       });
       gCalibration = cal;
     }
@@ -776,6 +857,7 @@ void startTasks(const TaskDevices& d) {
     }
   }
   loadImuCal();   // update 51: IMUCAL's three-pose numbers, if it was ever run
+  loadFaceOn();   // update 52: FACE=1 / FACE=0
   loadMicSens();  // update 50/51
   {
     const float m = gMicSens.load(), v = gVoiceSens.load();

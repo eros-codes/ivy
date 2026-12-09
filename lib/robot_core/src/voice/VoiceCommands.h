@@ -17,7 +17,6 @@ namespace robot {
 
 enum class VoiceCommand : uint8_t {
   Time,       // what time is it → the clock for a few seconds
-  StopTimer,  // stop the timer → the timer (or its alarm) is cancelled
   Dice,       // roll the dice → two dice
   Coin,       // flip a coin → heads or tails
   Dance,      // dance → dances for a while (no music needed)

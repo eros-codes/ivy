@@ -36,7 +36,7 @@ inline QString fa(const char* s) { return QString::fromUtf8(s); }
 // What each key/button does and what you should SEE. Shown under the face and as tooltips.
 QString SimWindow::hintFor(int k) const {
   switch (k) {
-    case Qt::Key_H: return fa("لمس سر (نگه دار): لمس کوتاه = یک واکنش کوچک. دو بار پشت‌سرهم = ساعت، سه بار = تایمر، ۲ ثانیه نگه داشتن = لغو. روی ساعت ۲ ثانیه نگه داشتن = تنظیم ساعت (سر +۱، پشت −۱، نگه داشتن = دقیقه، باز نگه داشتن = ذخیره). روی ابزار تولد (بعد از سکه) همین‌طور برای ماه و روز شمسی.");
+    case Qt::Key_H: return fa("لمس سر (نگه دار): لمس کوتاه = یک واکنش کوچک. نگه داشتن = ناز کردن. (ساعت، تاس و سکه فقط با فرمان صوتی.)");
     case Qt::Key_B: return fa("لمس پشت (نگه دار): حدود ۱ ثانیه نگه داشتن = ناز کردن. باید خوشحال و آرام بشه (خرخر).");
     case Qt::Key_Q: return fa("تکان آرام. باید متعجب یا گیج بشه.");
     case Qt::Key_W: return fa("تکان شدید. باید سرگیجه بگیره (چشم‌های گرد و چرخان) و لرزش بده.");
@@ -232,7 +232,6 @@ void SimWindow::buildUi() {
   connect(resetBtn, &QPushButton::clicked, this, [this]() {
     robot_.restoreState(PersistentState());
     saveMemory();
-    robot_.askBirthdayIfUnknown();
     hint_->setText(fa("حافظه پاک شد. ربات از اول با تو آشنا می‌شود."));
   });
   g->addWidget(resetBtn, 1, 0, 1, 2);
@@ -295,7 +294,6 @@ void SimWindow::loadMemory() {
     robot_.playIntro(simNow_);  // first run ever: the robot is born ("hello, world")
     saveMemory();
   }
-  robot_.askBirthdayIfUnknown();  // update 38: "BIRTHDAY?" once (after the birth animation)
 }
 
 void SimWindow::saveMemory() {
@@ -463,8 +461,6 @@ void SimWindow::onTick() {
     const int n = vision_.update(simNow_, ev, 2);
     for (int i = 0; i < n; ++i) robot_.postEvent(ev[i]);
     host_->step(simNow_, static_cast<uint32_t>(secOfDay_));
-    int ch = 0, cm = 0;
-    if (robot_.takeClockSet(ch, cm)) setTimeOfDay(ch, cm);  // set by touch (update 38)
   }
 
   // Sensors run on the real-time clock (sample rates are physical).
@@ -656,7 +652,7 @@ QString SimWindow::persianEvent(const QString& t) const {
       {"StrongShake", "تکان شدید خورد"},      {"LightHit", "ضربه‌ی سبک خورد"},
       {"StrongHit", "ضربه‌ی شدید خورد"},      {"PersonAppeared", "یک آدم ظاهر شد"},
       {"PersonLeft", "آدم رفت"},             {"MusicStarted", "موسیقی شروع شد"},
-      {"MusicStopped", "موسیقی تمام شد"},    {"TimerFinished", "تایمر تمام شد"},
+      {"MusicStopped", "موسیقی تمام شد"},
       {"VoiceWake", "«Hey Ivy» — گوش می‌دهد"}, {"VoiceUnheard", "فرمان را نفهمید"},
       {"gesture HeadTap", "لمس سر"},         {"gesture Pet", "ناز کردن"},
       {"gesture BackTap", "لمس پشت"},        {"gesture HeadHold", "نگه داشتن سر"},
@@ -713,18 +709,10 @@ void SimWindow::refreshPanel() {
   switch (s.uiMode) {
     case UiMode::Face: uiName = "face"; break;
     case UiMode::Clock: uiName = "clock"; break;
-    case UiMode::TimerSetup: uiName = "timer setup"; break;
-    case UiMode::Stopwatch: uiName = "stopwatch"; break;
     case UiMode::Dice: uiName = "dice"; break;
     case UiMode::CoinFlip: uiName = "coin flip"; break;
-    case UiMode::Birthday: uiName = "birthday"; break;
-    case UiMode::BirthdayAsk: uiName = "BIRTHDAY?"; break;
   }
-  html += QStringLiteral("<b>ui</b> %1 &nbsp; <b>timer</b> %2")
-              .arg(uiName, timerStateName(s.timerState));
-  if (s.timerState == TimerState::Running)
-    html += QStringLiteral(" %1:%2").arg(s.timerRemainingMs / 60000).arg((s.timerRemainingMs / 1000) % 60, 2, 10, QChar('0'));
-  if (s.timerState == TimerState::Setup) html += QStringLiteral(" %1 min").arg(s.setupMinutes);
+  html += QStringLiteral("<b>ui</b> %1").arg(uiName);
   html += QStringLiteral("<br><br><b>light</b> %1 %2 (LDR %3)<br>")
               .arg(s.lightLevel, 4, 'f', 2)
               .arg(s.dark ? "dark" : "bright", s.lightAvailable ? "on" : "off");
@@ -953,27 +941,7 @@ void SimWindow::buildScenarios() {
   scenarios_.push_back({fa("تشخیص موسیقی"), [this]() { musicPlaying_ = true; },
                         {{fa("بعد از چند ثانیه موسیقی را تشخیص می‌دهد"), [st]() { return st().musicOn; }, 16000, {}}}, {}, {}});
 
-  // ---- update 38: setting the clock by touch, and the birthday party
-  scenarios_.push_back(
-      {fa("تنظیم ساعت با لمس"), [this]() {
-         // clock (double tap) → hold: hour, 3 taps +3 → hold: minute, a back tap −1 → hold: saved
-         // (taps of 180 ms: a slow, sanitizer-checked build ticks only every ~100 ms)
-         touchScript({{0, 1, 0}, {150, 0, 0}, {300, 1, 0}, {450, 0, 0},
-                      {1100, 1, 0}, {3500, 0, 0},
-                      {4100, 1, 0}, {4280, 0, 0}, {4800, 1, 0}, {4980, 0, 0}, {5500, 1, 0}, {5680, 0, 0},
-                      {6300, 1, 0}, {8700, 0, 0},
-                      {9300, 0, 1}, {9480, 0, 0},
-                      {10100, 1, 0}, {12500, 0, 0}});
-       },
-       {{fa("روی ساعت، نگه داشتن سر = تنظیم ساعت"), [this]() { return robot_.ui().editing(); }, 5000, {}},
-        {fa("سه لمس سر و یک لمس پشت ← ساعت ۱۵:۵۹ ذخیره می‌شود (دو لمس پشت‌سرهم به تایمر نمی‌رود)"),
-         [this]() {
-           const int sec = static_cast<int>(secOfDay_);
-           return !robot_.ui().editing() && sec / 3600 == 15 && (sec / 60) % 60 == 59;
-         },
-         13000, {}}},
-       [st]() { return st().uiMode == UiMode::TimerSetup || st().uiMode == UiMode::Dice; },
-       fa("وسط تنظیم، لمس‌ها ابزار را عوض کردند")});
+  // ---- update 38: the birthday party
   scenarios_.push_back(
       {fa("جشن تولد"), [this]() {
          const JalaliDate j = jalaliFromDays2000(simDay_);
@@ -1005,8 +973,7 @@ void SimWindow::startSelfTest(bool quitWhenDone) {
   quitWhenDone_ = quitWhenDone;
   savedMemory_ = robot_.persistentState();
   robot_.skipIntro();
-  robot_.cancelBirthdayQuestion();  // (update 38) and no party in the middle of the other checks
-  robot_.clearBirthday();
+  robot_.clearBirthday();  // (update 38) no party in the middle of the other checks
   buildScenarios();
   testLog_->clear();
   passed_ = failed_ = 0;
