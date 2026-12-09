@@ -186,9 +186,14 @@ const VoicePhrase kVoicePhrases[] = {
     // in "bye ivy": its name at the end of a phrase may wake it up again.
     // insults and swearing → hurt (it never swears back)
     {VoiceCommand::Insult, "fuck you", nullptr},
+    {VoiceCommand::Insult, "fak you", "FaK Yo"},   // 52.3c: "fak yu" as it's said here (the model's
+    {VoiceCommand::Insult, "fahk you", "FnK Yo"},  //  /FcK Yo/ lost to "thank you" /valK Yo/)
     {VoiceCommand::Insult, "fuck off", nullptr},
     {VoiceCommand::Insult, "shut up", nullptr},
     {VoiceCommand::Insult, "i hate you", nullptr},
+    {VoiceCommand::Insult, "i hate you so much", nullptr},  // (52.3b: a longer one is harder to mistake
+    {VoiceCommand::Insult, "i really hate you", nullptr},   //  for "thank you")
+    {VoiceCommand::Insult, "i dont like you", nullptr},
     {VoiceCommand::Insult, "you are stupid", nullptr},
     {VoiceCommand::Insult, "stupid robot", nullptr},
     {VoiceCommand::Insult, "bad robot", nullptr},
@@ -203,6 +208,17 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Sorry, "sorry about that", nullptr},
     {VoiceCommand::Sorry, "forgive me", nullptr},
     {VoiceCommand::Sorry, "i apologize", nullptr},
+    // 52.3b: "sorry" the way it's said here — "sori" /SeRm/, not the model's American "sari" /SnRm/
+    {VoiceCommand::Sorry, "i am sori", "i aM SeRm"},
+    {VoiceCommand::Sorry, "im sori", "iM SeRm"},
+    {VoiceCommand::Sorry, "sori about that", "SeRm cBtT jaT"},
+    {VoiceCommand::Sorry, "i am so sorry", nullptr},
+    {VoiceCommand::Sorry, "i am so sori", "i aM Sb SeRm"},
+    // 52.3c: /SeRm/ wasn't it either — the Persian short "o" may be heard as /b/ (OW) or /w/ (UH)
+    {VoiceCommand::Sorry, "i am sowri", "i aM SbRm"},
+    {VoiceCommand::Sorry, "im sowri", "iM SbRm"},
+    {VoiceCommand::Sorry, "i am suri", "i aM SwRm"},
+    {VoiceCommand::Sorry, "im suri", "iM SwRm"},
     // praise (more of it is under "i love you": you are cute, good robot, good job)
     {VoiceCommand::Praise, "well done", nullptr},
     {VoiceCommand::Praise, "nice job", nullptr},
@@ -210,6 +226,12 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Praise, "you are smart", nullptr},
     {VoiceCommand::Praise, "you are the best", nullptr},
     {VoiceCommand::Praise, "you are beautiful", nullptr},
+    // 52.3b: "well done" as it's said here: "vel dan", "wel dan" (the model only knows /WfL DcN/)
+    {VoiceCommand::Praise, "vel dan", "VfL DnN"},
+    {VoiceCommand::Praise, "wel dan", "WfL DnN"},
+    {VoiceCommand::Praise, "vel done", "VfL DcN"},
+    {VoiceCommand::Praise, "very good", nullptr},
+    {VoiceCommand::Praise, "veri good", "VfRm GwD"},
     // a kiss
     {VoiceCommand::Kiss, "give me a kiss", nullptr},
     {VoiceCommand::Kiss, "kiss me", nullptr},

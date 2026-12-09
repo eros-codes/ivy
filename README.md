@@ -141,7 +141,7 @@ Or open the root `CMakeLists.txt` in **Qt Creator** and run `robot_sim`. If Qt i
 
 ### Tests
 ```bash
-./build/robot_tests              # all of them (339 tests)
+./build/robot_tests              # all of them (340 tests)
 ./build/robot_tests Voice        # only tests with Voice in their name
 ```
 

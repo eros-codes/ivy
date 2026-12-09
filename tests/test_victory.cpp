@@ -146,3 +146,19 @@ TEST(TheShowSkipsCueByCue) {
   CHECK(n == 1 && c[0] == VictoryCue::Done);
   CHECK(!v.active() && !v.completed());
 }
+
+// 52.3b: the hand-spelled phrases use only MultiNet's English phoneme letters (esp-sr multinet_g2p).
+TEST(HandSpelledPhrasesUseMultiNetLetters) {
+  const char* ok = "abcdefghijklmnopqrstuvwBDFGKLMNPRSTVWYZ ";
+  int spelled = 0;
+  for (int i = 0; i < kVoicePhraseCount; ++i) {
+    const char* p = kVoicePhrases[i].phonemes;
+    if (!p) continue;
+    ++spelled;
+    for (const char* c = p; *c; ++c) CHECK(std::strchr(ok, *c) != nullptr);
+  }
+  CHECK(spelled >= 15);
+  CHECK(commandFor("i am sori") == VoiceCommand::Sorry);
+  CHECK(commandFor("vel dan") == VoiceCommand::Praise);
+  CHECK(commandFor("i hate you so much") == VoiceCommand::Insult);
+}

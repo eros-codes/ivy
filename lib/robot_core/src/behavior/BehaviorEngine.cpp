@@ -1291,9 +1291,10 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
     case VoiceCommand::Sorry: {
       const bool hurt = (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) || wake_ == WakeMood::Upset ||
                         mood_.valence < -0.2f;
-      if (!hurt) {  // nothing to forgive: "for what?"
+      if (!hurt) {  // nothing to forgive: "for what?" — curious and a "huh?" (52.3b: the puzzled face and
+        // its sound were the same as "I didn't understand", so it looked as if it hadn't heard)
         questionAt_ = now ? now : 1;
-        react(ReactionKind::Voice, Expression::Confused, cfg::kDurConfused, SoundId::Confused, HapticId::None, ctx, 0.5f);
+        react(ReactionKind::Voice, Expression::Curious, cfg::kDurConfused, SoundId::Huh, HapticId::None, ctx, 0.6f);
         break;
       }
       if (wake_ == WakeMood::Upset) {

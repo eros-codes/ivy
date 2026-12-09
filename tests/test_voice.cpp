@@ -474,7 +474,7 @@ TEST(SorryForNothingIsAPuzzle) {
   b.greeted();
   b.say(VoiceCommand::Sorry);
   b.run(300);
-  CHECK(b.r.status().expression == Expression::Confused);
+  CHECK(b.r.status().expression == Expression::Curious);  // not the "didn't understand" face
 }
 
 TEST(TheHurtFadesByItself) {
