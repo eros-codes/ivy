@@ -314,10 +314,13 @@ void printStatus() {
                  static_cast<unsigned long>(gClapSongs.load()), static_cast<unsigned long>(gClapsIgnored.load()),
                  static_cast<unsigned long>(gClapsHeard.load()));
   Console.println("  commands: what time is it | roll the dice | flip a coin | dance | go to sleep |");
-  Console.println("            i love you | hello (hi, hey) | how are you | time to eat | eat breakfast/lunch/dinner |");
+  Console.println("            i love you | hello (hi, hey) | how are you | time to eat |");
   Console.println("            eat pizza (toast, an egg, cereal, kebab, noodles, a burger, soup, salad) | take a bath |");
   Console.println("            read a book | drink some tea | start coding | draw something (a house, a cat, a flower,");
-  Console.println("            the sun, a heart, yourself, a car) | look at me      (VOICELIST: every phrase)");
+  Console.println("            the sun, a heart, yourself, a car) | look at me |");
+  Console.println("            i am sorry | well done | give me a kiss | do you love me | bye ivy | thank you |");
+  Console.println("            i am sad | we won (we did it, you won) | and insults (shut up, i hate you ...)");
+  Console.println("            (VOICELIST: every phrase)");
   Console.println("  or two claps instead of a command: the song");
 }
 

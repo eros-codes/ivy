@@ -47,6 +47,11 @@ struct Bot {
     return found;
   }
   FaceDirective face() { return r.behavior().face(now); }
+  // the day's first hello is behind it (the first touch or word of the day is a greeting)
+  void greeted() {
+    say(VoiceCommand::Hello);
+    run(4000);
+  }
   // lit pixels in a box
   int lit(int x0, int y0, int x1, int y1) {
     r.render(now);
@@ -421,4 +426,93 @@ TEST(LookAtMeLooksAtYouForAFewSeconds) {
 
 TEST(TakeANapIsGoneSoItCantBeMistakenForTakeABath) {
   for (int i = 0; i < kVoicePhraseCount; ++i) CHECK(std::strcmp(kVoicePhrases[i].text, "take a nap") != 0);
+}
+
+// ---- update 52.3: talking to it
+TEST(AnInsultHurtsAndASorryForgives) {
+  Bot b;
+  b.greeted();
+  const float before = b.r.status().affection;
+  b.say(VoiceCommand::Insult);
+  b.run(300);
+  CHECK(b.r.status().expression == Expression::Sad);  // hurt, not cross
+  CHECK(b.r.status().affection <= before);
+  b.run(4000);
+  b.say(VoiceCommand::Sorry);
+  b.run(300);
+  CHECK(b.r.status().expression == Expression::Content);  // forgiven
+  b.run(3000);
+  b.say(VoiceCommand::Kiss);  // and friends again: the kiss is sent
+  b.run(200);
+  CHECK(b.face().heartAt != 0);
+}
+
+TEST(TwoInsultsMakeItSulkAndOneSorryIsNotEnough) {
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::Insult);
+  b.run(3000);
+  b.say(VoiceCommand::Insult);
+  b.run(300);
+  CHECK(b.r.status().expression == Expression::Grumpy);
+  b.run(5000);
+  b.say(VoiceCommand::Sorry);  // softens it, doesn't end it
+  b.run(300);
+  CHECK(b.r.status().expression == Expression::Calm);
+  b.run(4000);
+  b.say(VoiceCommand::Kiss);  // still hurt: no kiss
+  b.run(300);
+  CHECK(b.r.status().expression == Expression::Grumpy);
+  b.run(4000);
+  b.say(VoiceCommand::Sorry);  // the second sorry
+  b.run(300);
+  CHECK(b.r.status().expression == Expression::Content);
+}
+
+TEST(SorryForNothingIsAPuzzle) {
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::Sorry);
+  b.run(300);
+  CHECK(b.r.status().expression == Expression::Confused);
+}
+
+TEST(TheHurtFadesByItself) {
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::Insult);
+  b.run(cfg::kHurtMemoryMs + 2000);
+  b.say(VoiceCommand::Kiss);  // long ago: it sends the kiss
+  b.run(200);
+  CHECK(b.face().heartAt != 0);
+}
+
+TEST(GiveMeAKissSendsOneWithItsSound) {
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::Kiss);
+  b.run(100);
+  CHECK(b.soundWas(SoundId::Kiss));
+  CHECK(b.face().blush);
+  CHECK(b.face().heartAt != 0);
+}
+
+TEST(PraiseMakesItShyAndProud) {
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::Praise);
+  b.run(200);
+  CHECK(b.r.status().expression == Expression::Happy);
+  CHECK(b.face().blush);
+}
+
+TEST(TheNewSentencesAllAnswer) {
+  const VoiceCommand cmds[] = {VoiceCommand::AskLove, VoiceCommand::Bye, VoiceCommand::Thanks, VoiceCommand::ImSad};
+  for (VoiceCommand c : cmds) {
+    Bot b;
+  b.greeted();
+    b.say(c);
+    b.run(200);
+    CHECK(b.r.status().reaction == ReactionKind::Voice);
+  }
 }

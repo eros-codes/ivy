@@ -21,6 +21,8 @@ void Robot::begin(uint32_t now, uint32_t seed) {
   soundCount_ = 0;
   party_.skip(now);
   party_.poll(now, nullptr, 0);
+  victory_.skip(now);
+  victory_.poll(now, nullptr, 0);
   lastNoticedAt_ = 0;
   log("boot");
 }
@@ -84,7 +86,7 @@ void Robot::partyStep(uint32_t now) {
     // Today is the day, it hasn't been celebrated, and somebody is here (seen, or just touched
     // it / spoke to it) while it isn't busy with something of its own.
     const bool someone = present_ || (lastNoticedAt_ != 0 && now - lastNoticedAt_ < cfg::kPartyNoticeMs);
-    if (someone && awake && partyDay_ != calendarDay_ && birthdayToday() && !intro_.active() &&
+    if (someone && awake && partyDay_ != calendarDay_ && birthdayToday() && !intro_.active() && !victory_.active() &&
         ui_.mode(now) == UiMode::Face &&
         behavior_.activeReaction() == ReactionKind::None && behavior_.routine() == Routine::None &&
         behavior_.solo() == Solo::None && !behavior_.batteryCritical())
@@ -111,6 +113,44 @@ void Robot::partyStep(uint32_t now) {
         log(party_.blownBySomeone() ? "candles blown out" : "it blew them out itself");
         break;
       case PartyCue::Done: log("party over"); break;
+    }
+  }
+}
+
+// ------------------------------------------------- update 52.3: "we won!" ----
+void Robot::startVictory(uint32_t now) {
+  if (intro_.active() || party_.active() || victory_.active()) return;
+  message_.stop();
+  victory_.start(now);
+  log("WE WON!");
+}
+
+void Robot::victoryStep(uint32_t now) {
+  if (!victory_.active()) return;
+  const Activity a = behavior_.activity();
+  const bool awake = a == Activity::Idle || a == Activity::Engaged;
+  if (!awake || behavior_.batteryCritical()) victory_.skip(now);
+  VictoryCue cues[8];
+  const int n = victory_.poll(now, cues, 8);
+  for (int i = 0; i < n; ++i) {
+    switch (cues[i]) {
+      case VictoryCue::Start:
+        queueSound(SoundId::Victory, cfg::kVolumeDay);  // a win is loud, even at night
+        haptic_.start(HapticId::Excite, now);
+        break;
+      case VictoryCue::Burst: haptic_.start(HapticId::Tick, now); break;
+      case VictoryCue::Big: haptic_.start(HapticId::Excite, now); break;
+      case VictoryCue::Calm: haptic_.start(HapticId::PurrSoft, now); break;
+      case VictoryCue::Done:
+        if (victory_.completed()) {
+          behavior_.victoryCheer(context());
+          log("victory show over");
+        } else {
+          // Cut short: a newer sound stops the long one on the speaker.
+          queueSound(SoundId::Happy, cfg::kVolumeDay);
+          log("victory show skipped");
+        }
+        break;
     }
   }
 }
@@ -164,7 +204,7 @@ BehaviorContext Robot::context() const {
   c.brightLong = light_.brightFor(cfg::kBrightBeforeWakeMs, now_);
   c.lightOn = light_.brightFor(cfg::kLightOnMs, now_);
   c.toolActive = ui_.mode(now_) != UiMode::Face;
-  c.toolInUse = ui_.toolInUse(now_) || party_.active();
+  c.toolInUse = ui_.toolInUse(now_) || showActive();
   c.clockKnown = clockKnown_;
   c.headDown = gestures_.headDown();
   c.backDown = gestures_.backDown();
@@ -204,6 +244,7 @@ void Robot::dispatch(Event e) {
           case VoiceCommand::Time: if (!cross) ui_.voiceShowClock(now_); break;
           case VoiceCommand::Dice: if (!cross) ui_.voiceRollDice(now_); break;
           case VoiceCommand::Coin: if (!cross) ui_.voiceFlipCoin(now_); break;
+          case VoiceCommand::WeWon: startVictory(now_); break;  // update 52.3: even a cross Ivy celebrates
           default: break;
         }
       }
@@ -293,10 +334,13 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
   const int ng = gestures_.update(now, head_, backPad(), g, 8);
   if (ng > 0) lastNoticedAt_ = now ? now : 1;
   for (int i = 0; i < ng; ++i) {
-    if (party_.active()) {  // update 38: the party owns the pads — holding the head ends it
+    if (showActive()) {  // update 38: the party owns the pads — holding the head ends it (and "we won")
       if (g[i].type == GestureType::HeadHold) {
-        party_.skip(now);
-        log("party skipped");
+        if (party_.active()) {
+          party_.skip(now);
+          log("party skipped");
+        }
+        victory_.skip(now);
       }
       continue;
     }
@@ -324,16 +368,17 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
   // Sounds: forward to the audio output and mute the music detector meanwhile.
   SoundRequest s;
   while (behavior_.popSound(s)) {
-    if (party_.active()) continue;  // update 38: the party owns the speaker (the song must not be cut)
+    if (showActive()) continue;  // update 38: the party (and "we won") owns the speaker (the song must not be cut)
     if (soundCount_ < kSoundOut) soundOut_[soundCount_++] = s;
     const uint32_t until = now + soundDurationMs(s.id) + cfg::kMicMuteTailMs;
     if (static_cast<int32_t>(until - micMuteUntil_) > 0) micMuteUntil_ = until;
     log("sound %s", soundName(s.id));
   }
   HapticId h;
-  if (behavior_.popHaptic(h) && !party_.active()) haptic_.start(h, now);
+  if (behavior_.popHaptic(h) && !showActive()) haptic_.start(h, now);
 
   partyStep(now);
+  victoryStep(now);
 
   // Birth animation: its own sounds and vibration, in sync with the picture.
   if (intro_.active()) {
@@ -360,6 +405,10 @@ void Robot::render(uint32_t now) {
   }
   if (party_.active()) {
     party_.render(now, fb_);
+    return;
+  }
+  if (victory_.active()) {  // update 52.3
+    victory_.render(now, fb_);
     return;
   }
   if (message_.active(now)) {  // update 48: SAY:
@@ -493,6 +542,7 @@ RobotStatus Robot::status() const {
   s.birthdayDay = bDay_;
   s.birthdayToday = birthdayToday();
   s.partyActive = party_.active();
+  s.victoryActive = victory_.active();
   s.sleepTime = behavior_.isSleepTime(context());
   s.whyAwake = behavior_.whyAwake(context());
   s.idleMs = now_ - behavior_.lastInteractionAt();

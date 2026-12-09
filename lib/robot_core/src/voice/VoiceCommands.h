@@ -26,9 +26,7 @@ enum class VoiceCommand : uint8_t {
   HowAreYou,  // how are you → shows how it is (happy / tired / cross / missed you)
   // update 25: what it does by itself, now also when asked (it stops what it's doing)
   Eat,           // time to eat → the meal it's time for (or a snack)
-  EatBreakfast,  // eat breakfast / lunch / dinner → one of that meal's dishes
-  EatLunch,
-  EatDinner,
+                 // (update 52.3: "eat breakfast / lunch / dinner" are gone — "time to eat" picks the meal)
   EatToast,      // eat pizza, eat kebab … → exactly that dish (the 9 it knows)
   EatEgg,
   EatCereal,
@@ -51,6 +49,16 @@ enum class VoiceCommand : uint8_t {
   DrawSelf,
   DrawCar,       // (update 26)
   LookAtMe,      // look at me → eyes on you for a few seconds
+  // update 52.3: talking to it, not only telling it what to do
+  Insult,        // fuck you, shut up, I hate you … → hurt ("I didn't expect that from you")
+  Sorry,         // I'm sorry → forgives (if there was something to forgive)
+  Praise,        // well done, you are smart … → shy and proud
+  Kiss,          // give me a kiss → sends a kiss
+  AskLove,       // do you love me → depends on how close you are
+  Bye,           // bye Ivy → a little sad wave
+  Thanks,        // thank you → a small happy
+  ImSad,         // I am sad → comforts you
+  WeWon,         // we won / we did it / you won → the 23 s victory show (update 52.3)
   Count
 };
 

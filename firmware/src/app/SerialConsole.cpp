@@ -67,6 +67,7 @@ void SerialConsole::printHelp() {
   Console.println("  T=YYYY-MM-DD HH:MM:SS   set the clock");
   Console.println("  BDAY | BDAY=8-11 | BDAY=0  the birthday, Persian calendar month-day / set it / forget it");
   Console.println("  PARTY | BLOW            the birthday party now / a fake blow on the candles");
+  Console.println("  WIN                     the \"we won!\" show (23 s; holding the head ends it)");
   Console.println("  CAL=1 / CAL=0           stream raw sensor values / stop");
   Console.println("  STATUS | MEMORY | FORGET | NOSLEEP=1 | NOSLEEP=0");
   Console.println("  tests: LIGHT=0..1 | LIGHT=AUTO | SLEPT=hours | IDLE=minutes | TESTMODE=1/0 | UNHEARD");
@@ -350,6 +351,9 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
   } else if (std::strcmp(line, "PARTY") == 0) {
     r.startParty(millis());
     Console.println("happy birthday! (blow on the microphone when it says BLOW!, or send BLOW)");
+  } else if (std::strcmp(line, "WIN") == 0) {  // update 52.3
+    r.startVictory(millis());
+    Console.println(r.victoryActive() ? "WE WON! (23 s)" : "not now (the intro or the party is on)");
   } else if (std::strcmp(line, "BLOW") == 0) {
     r.postEvent(robot::makeEvent(robot::EventType::Blow, millis()));
     Console.println(r.partyWantsBlow(millis()) ? "fake blow" : "fake blow (the candles aren't waiting for one now)");

@@ -635,6 +635,10 @@ constexpr uint32_t kVoiceSleepDrowsyMs = 6000;   // "go to sleep": yawns, and as
 constexpr uint32_t kVoiceNapNoSightMs = 60000;   // …and for a minute only a touch wakes it (people walking by don't)
 constexpr uint32_t kDurVoiceLove = 2500;
 constexpr float kAffectionVoiceLove = 0.004f;    // like a tap (the daily cap applies)
+// update 52.3: insults, sorry, praise, a kiss
+constexpr float kAffectionInsult = 0.004f;       // an insult takes back what an "I love you" gives
+constexpr uint32_t kHurtMemoryMs = 3UL * 60UL * 1000UL;  // still hurt this long (a sorry ends it)
+constexpr uint32_t kDurSulk = 4000;              // insulted again while hurt
 // update 25: eating, the bath, hobbies, "look at me" by voice
 constexpr int kVoiceMealEarlyMin = 60;            // a meal asked for up to an hour early is that meal; otherwise a snack
 constexpr int kVoiceSnackLunchFromMin = 11 * 60;  // "time to eat" outside meal times: breakfast before 11:00,

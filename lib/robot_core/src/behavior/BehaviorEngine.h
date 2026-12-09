@@ -137,6 +137,8 @@ class BehaviorEngine {
   // The birthday party just ended with all candles out (update 38): a happy robot, a bit more
   // attached (the daily cap applies), and it counts as being played with.
   void birthdayCheer(const BehaviorContext& ctx);
+  // Update 52.3: the end of the "we won!" show: overjoyed, the grudges forgotten.
+  void victoryCheer(const BehaviorContext& ctx);
   FaceDirective face(uint32_t now) const;
 
   bool popSound(SoundRequest& out);
@@ -380,6 +382,8 @@ class BehaviorEngine {
   uint32_t upsetSince_ = 0;
   uint32_t lidsOpenAt_ = 0;        // stopped being sleepy while still cross: the eyes open from here
   uint32_t lastSootheAt_ = 0;
+  uint32_t hurtAt_ = 0;          // update 52.3: when it was last insulted (0 = forgiven / never)
+  int hurtCount_ = 0;            // insults since it last forgave
   uint32_t nextHmphAt_ = 0;
   uint32_t grumbleAt_ = 0;         // nap woken badly: the short grumble after the surprise
   bool lastNight_ = false;  // night(ctx) at the last update

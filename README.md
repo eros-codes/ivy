@@ -50,11 +50,18 @@ The robot's behaviour core (`lib/robot_core`) is a C++ library with no hardware 
 | go to sleep | yawns and sleeps |
 | i love you | blushes, hearts |
 | hello / how are you | says hello / shows how it feels |
-| time to eat, eat breakfast/lunch/dinner, eat pizza (toast, an egg, cereal, kebab, noodles, a burger, soup, salad) | a meal |
+| time to eat, eat pizza (toast, an egg, cereal, kebab, noodles, a burger, soup, salad) | a meal |
 | take a bath | a bath |
 | read a book / drink some tea / start coding | hobbies |
 | draw something, draw a house (a cat, a flower, the sun, a heart, yourself, a car) | drawing |
 | look at me | looks at you for a few seconds |
+| i am sorry / sorry about that / forgive me | forgives you (two insults need two sorries) — or "for what?" |
+| shut up, i hate you, you are stupid, bad robot … | hurt (it never swears back); twice in a row: it sulks |
+| well done / you are smart / you are the best | shy and proud |
+| give me a kiss / kiss me | sends you a kiss (not while it's hurt) |
+| do you love me | depends on how close you two are |
+| bye ivy / goodbye / thank you / i am sad | a sad wave / a small happy / it comforts you |
+| **we won** / we did it / you won / i won | a 23-second victory show: a gasp, fireworks, a fanfare, "IEEE" with confetti, a very happy dance and "I ♥ IEEE" (holding the head ends it; serial `WIN`) |
 
 Instead of a command you can **clap twice**: the robot plays a piece of a song, sunglasses drop onto its eyes and it dances to the end of the song. Speech recognition runs entirely on the robot (ESP-SR: WakeNet and MultiNet7).
 
@@ -134,7 +141,7 @@ Or open the root `CMakeLists.txt` in **Qt Creator** and run `robot_sim`. If Qt i
 
 ### Tests
 ```bash
-./build/robot_tests              # all of them (327 tests)
+./build/robot_tests              # all of them (339 tests)
 ./build/robot_tests Voice        # only tests with Voice in their name
 ```
 

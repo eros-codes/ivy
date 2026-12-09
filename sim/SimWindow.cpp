@@ -64,6 +64,7 @@ QString SimWindow::hintFor(int k) const {
     case Qt::Key_U: return fa("ساعت می‌ره ۱۲:۰۰ (ظهر).");
     case Qt::Key_1: return fa("جشن تولد (آپدیت ۳۸): کیک با ۵ شمع، آهنگ Happy Birthday، بعد «BLOW!» — با «فوت» (2) شمع‌ها خاموش می‌شوند؛ ۴۰ ثانیه فوت نکنی خودش فوت می‌کند. نگه داشتن سر = تمام. روز تولد واقعی خودش جشن می‌گیرد، اولین باری که کسی را ببیند یا لمسش کنند.");
     case Qt::Key_2: return fa("فوت کردن روی میکروفون (نزدیک یک ثانیه صدای «فووو»). فقط وقتی کیک تولد منتظر فوت است کاری می‌کند.");
+    case Qt::Key_3: return fa("«بردیم!» (آپدیت 52.3): نمایش ۲۳ ثانیه‌ای — آتش‌بازی، فن‌فار، IEEE، کاغذرنگی و رقص خوشحالی. نگه داشتن سر = تمام. با صدا: «Hey Ivy, we won».");
     case Qt::Key_I: return fa("انیمیشن تولد (حدود ۱۱ ثانیه): تایپ hello, world ← تپش قلب ← انفجار نور ← بیدار شدن ← نگاه به دنیا ← شادی.");
     case Qt::Key_O: return fa("سرگرمی خودش (کدنویسی / کتاب / چای / نقاشی). هر بار بزنی بعدی. با لمس یا آهنگ تموم می‌شه. خودش هم بعد از ۵ تا ۱۰ دقیقه بی‌محلی شروع می‌کنه.");
     case Qt::Key_E: return fa("غذا خوردن (هر بار وعده‌ی بعدی: صبحانه / ناهار / شام). لقمه‌لقمه می‌خوره، بعد «به‌به» و مسواک. ناز کردن قطعش نمی‌کنه؛ ابزار یا تکان = غذا کنار می‌ره؛ پرت کردن = تمام. خودش هم سر وقت می‌خوره.");
@@ -194,6 +195,7 @@ void SimWindow::buildUi() {
   addBtn(g, 7, 1, fa("لبخند  (8)"), Qt::Key_8);
   addBtn(g, 8, 1, fa("جشن تولد  (1)"), Qt::Key_1);
   addBtn(g, 9, 0, fa("فوت روی میکروفون  (2)"), Qt::Key_2);
+  addBtn(g, 9, 1, fa("بردیم! (we won)  (3)"), Qt::Key_3);
 
   g = group("فرمان صوتی (آپدیت ۲۴ و ۲۵): «Hey Ivy» + فرمان");
   addBtn(g, 0, 0, fa("«Hey Ivy» فقط  (`)"), Qt::Key_QuoteLeft);
@@ -382,6 +384,7 @@ bool SimWindow::doAction(int key) {
     case Qt::Key_I: robot_.playIntro(simNow_); break;
     case Qt::Key_1: robot_.startParty(simNow_); break;
     case Qt::Key_2: blowLeftMs_ = 900; break;
+    case Qt::Key_3: robot_.startVictory(simNow_); break;  // update 52.3: "we won!"
     case Qt::Key_O: robot_.behavior().debugStartSolo(simNow_); break;
     case Qt::Key_G: robot_.behavior().debugHiccups(simNow_); break;
     case Qt::Key_E: robot_.behavior().debugStartMeal(simNow_); break;

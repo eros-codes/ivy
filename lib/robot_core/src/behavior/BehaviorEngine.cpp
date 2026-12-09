@@ -232,6 +232,21 @@ void BehaviorEngine::birthdayCheer(const BehaviorContext& ctx) {
   react(ReactionKind::Touch, Expression::Happy, cfg::kDurHappy, SoundId::None, HapticId::None, ctx);
 }
 
+void BehaviorEngine::victoryCheer(const BehaviorContext& ctx) {
+  const uint32_t now = ctx.now;
+  changeAffection(cfg::kAffectionBirthday);
+  mood_.add(0.8f, 0.4f, 0.0f, energyCap());
+  hurtAt_ = 0;  // a win makes it forget
+  hurtCount_ = 0;
+  if (wake_ == WakeMood::Upset) wake_ = WakeMood::None;
+  anger_ = 0.0f;
+  lastInteraction_ = now;
+  lastStimulus_ = now;
+  blushUntil_ = now + cfg::kDurVoiceLove + 1500;
+  lastHeartAt_ = now ? now : 1;
+  react(ReactionKind::Touch, Expression::Happy, cfg::kDurVoiceLove + 1500, SoundId::None, HapticId::None, ctx);
+}
+
 void BehaviorEngine::onNewDay(const BehaviorContext&, uint32_t days) {
   interactionsToday_ = 0;
   gainedToday_ = 0.0f;
@@ -1154,8 +1169,8 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
     return;
   }
   const VoiceCommand cmd = static_cast<VoiceCommand>(static_cast<int>(e.intensity));
-  // Still cross from being woken badly: only "I love you" gets through.
-  if (wake_ == WakeMood::Upset && cmd != VoiceCommand::Love) {
+  // Still cross from being woken badly: only "I love you" and "sorry" get through.
+  if (wake_ == WakeMood::Upset && cmd != VoiceCommand::Love && cmd != VoiceCommand::Sorry && cmd != VoiceCommand::WeWon) {
     react(ReactionKind::Voice, Expression::Grumpy, cfg::kNapGrumbleMs, SoundId::Hmph, HapticId::None, ctx, 0.7f);
     return;
   }
@@ -1215,9 +1230,6 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
       break;
     // ---- update 25: eating, the bath, its hobbies, "look at me" — it stops what it's doing
     case VoiceCommand::Eat: voiceMeal(-1, Dish::None, ctx); break;
-    case VoiceCommand::EatBreakfast: voiceMeal(static_cast<int>(MealKind::Breakfast), Dish::None, ctx); break;
-    case VoiceCommand::EatLunch: voiceMeal(static_cast<int>(MealKind::Lunch), Dish::None, ctx); break;
-    case VoiceCommand::EatDinner: voiceMeal(static_cast<int>(MealKind::Dinner), Dish::None, ctx); break;
     case VoiceCommand::EatToast:
     case VoiceCommand::EatEgg:
     case VoiceCommand::EatCereal:
@@ -1255,6 +1267,100 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
       lookAt(personKnown ? personX_ : 0.0f, personKnown ? personY_ : 0.0f, now, cfg::kVoiceLookMs);
       ++blinkReq_;
       react(ReactionKind::Voice, Expression::Happy, cfg::kDurHappy, SoundId::None, HapticId::None, ctx);
+      break;
+    // ---- update 52.3: talking to it
+    case VoiceCommand::Insult: {
+      // Hurt, never cross: the closer you are, the more it hurts ("I didn't expect that from
+      // you"). Insulted again while still hurt: it sulks.
+      const bool stillHurt = hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs;
+      hurtCount_ = stillHurt ? hurtCount_ + 1 : 1;
+      hurtAt_ = now ? now : 1;
+      changeAffection(-cfg::kAffectionInsult);
+      mood_.add(-0.35f, -0.1f, 0.0f, energyCap());
+      dropCurrentTask(now);
+      danceUntil_ = 0;
+      blushUntil_ = 0;
+      if (hurtCount_ >= 2)
+        react(ReactionKind::Voice, Expression::Grumpy, cfg::kDurSulk, SoundId::Hmph, HapticId::None, ctx, 0.6f);
+      else if (affection_ >= cfg::kGreetingAffection * 0.5f)
+        react(ReactionKind::Voice, Expression::Sad, cfg::kDurSad + 1500, SoundId::Sad, HapticId::None, ctx, 0.6f);
+      else
+        react(ReactionKind::Voice, Expression::Sad, cfg::kDurSad, SoundId::Sad, HapticId::None, ctx, 0.6f);
+      break;
+    }
+    case VoiceCommand::Sorry: {
+      const bool hurt = (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) || wake_ == WakeMood::Upset ||
+                        mood_.valence < -0.2f;
+      if (!hurt) {  // nothing to forgive: "for what?"
+        questionAt_ = now ? now : 1;
+        react(ReactionKind::Voice, Expression::Confused, cfg::kDurConfused, SoundId::Confused, HapticId::None, ctx, 0.5f);
+        break;
+      }
+      if (wake_ == WakeMood::Upset) {
+        anger_ -= 0.5f;
+        lastSootheAt_ = now ? now : 1;
+      }
+      if (hurtCount_ >= 2) {  // hurt twice: one sorry only softens it
+        --hurtCount_;
+        hurtAt_ = now ? now : 1;
+        mood_.add(0.15f, 0.0f, 0.0f, energyCap());
+        react(ReactionKind::Voice, Expression::Calm, cfg::kDurSad, SoundId::Hmph, HapticId::None, ctx, 0.35f);
+        break;
+      }
+      hurtAt_ = 0;
+      hurtCount_ = 0;
+      mood_.add(0.3f, 0.05f, 0.0f, energyCap());
+      react(ReactionKind::Voice, Expression::Content, cfg::kDurHappy + 500, SoundId::Purr, HapticId::PurrSoft, ctx, 0.7f);
+      break;
+    }
+    case VoiceCommand::Praise:
+      if (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) {  // still hurt: a small, unsure smile
+        react(ReactionKind::Voice, Expression::Calm, cfg::kDurHappy, SoundId::None, HapticId::None, ctx);
+        break;
+      }
+      changeAffection(cfg::kAffectionVoiceLove);
+      mood_.add(0.25f, 0.1f, 0.0f, energyCap());
+      blushUntil_ = now + cfg::kDurHappy + 1000;
+      react(ReactionKind::Voice, Expression::Happy, cfg::kDurHappy + 1000, SoundId::Sparkle, HapticId::Tick, ctx, 0.8f);
+      hopAt_ = now ? now : 1;
+      break;
+    case VoiceCommand::Kiss:
+      if (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) {  // still hurt: turns it down
+        react(ReactionKind::Voice, Expression::Grumpy, cfg::kNapGrumbleMs, SoundId::Hmph, HapticId::None, ctx, 0.5f);
+        break;
+      }
+      changeAffection(cfg::kAffectionVoiceLove);
+      mood_.add(0.2f, 0.05f, 0.0f, energyCap());
+      blushUntil_ = now + cfg::kDurVoiceLove;
+      lastHeartAt_ = now ? now : 1;
+      react(ReactionKind::Voice, Expression::Content, cfg::kDurVoiceLove, SoundId::Kiss, HapticId::Tick, ctx, 0.8f);
+      break;
+    case VoiceCommand::AskLove:
+      if (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) {
+        react(ReactionKind::Voice, Expression::Sad, cfg::kDurSad, SoundId::Sad, HapticId::None, ctx, 0.5f);
+      } else if (affection_ >= cfg::kGreetingAffection) {  // of course!
+        blushUntil_ = now + cfg::kDurVoiceLove;
+        lastHeartAt_ = now ? now : 1;
+        react(ReactionKind::Voice, Expression::Happy, cfg::kDurVoiceLove, SoundId::Trill, HapticId::PurrSoft, ctx, 0.8f);
+        hopAt_ = now ? now : 1;
+      } else {  // shy: maybe...
+        blushUntil_ = now + cfg::kDurHappy;
+        react(ReactionKind::Voice, Expression::Content, cfg::kDurHappy, SoundId::Purr, HapticId::None, ctx, 0.5f);
+      }
+      break;
+    case VoiceCommand::Bye:
+      react(ReactionKind::Voice, Expression::Sad, cfg::kDurHappy, SoundId::Sad, HapticId::None, ctx, 0.4f);
+      break;
+    case VoiceCommand::Thanks:
+      mood_.add(0.1f, 0.0f, 0.0f, energyCap());
+      react(ReactionKind::Voice, Expression::Happy, cfg::kDurHappy, SoundId::Happy, HapticId::None, ctx, 0.6f);
+      break;
+    case VoiceCommand::ImSad:  // comforts you
+      react(ReactionKind::Voice, Expression::Content, cfg::kDurVoiceLove, SoundId::Purr, HapticId::PurrSoft, ctx, 0.5f);
+      break;
+    case VoiceCommand::WeWon:  // update 52.3: the show (Robot) does the rest; it stops what it was doing
+      dropCurrentTask(now);
+      lastInteraction_ = now;
       break;
     default: break;
   }

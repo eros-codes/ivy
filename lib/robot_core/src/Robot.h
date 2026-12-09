@@ -14,6 +14,7 @@
 #include "behavior/Memory.h"
 #include "display/FaceRenderer.h"
 #include "display/BirthdayParty.h"
+#include "display/VictoryShow.h"
 #include "display/FrameBuffer.h"
 #include "display/IntroAnimation.h"
 #include "display/MessageCard.h"
@@ -47,6 +48,7 @@ struct RobotStatus {
   int birthdayMonth = 0, birthdayDay = 0;  // (update 38) Persian calendar; 0 = not known
   bool birthdayToday = false;
   bool partyActive = false;
+  bool victoryActive = false;  // update 52.3: "we won!"
   bool sleepTime = false;
   uint16_t whyAwake = 0;    // WhyAwake bits: what keeps it from dozing off right now
   uint32_t idleMs = 0;      // since it was last touched / spoken to / a tool was used
@@ -107,6 +109,9 @@ class Robot {
   bool partyActive() const { return party_.active(); }
   const BirthdayParty& party() const { return party_; }
   // The platform runs its blow detector only while this is true (the candles wait).
+  // Update 52.3: "we won!" — a 23 s show (voice "we won", serial WIN, simulator).
+  void startVictory(uint32_t now);
+  bool victoryActive() const { return victory_.active(); }
   bool partyWantsBlow(uint32_t now) const { return party_.waitingForBlow(now) && static_cast<int32_t>(now - micMuteUntil_) >= 0; }
 
   // ---- "birth" animation (first boot, or on demand): ~11 s, with sounds and vibration
@@ -152,6 +157,7 @@ class Robot {
   FaceRenderer renderer_;
   IntroAnimation intro_;
   BirthdayParty party_;
+  VictoryShow victory_;  // update 52.3
   MessageCard message_;  // update 48
   FrameBuffer fb_;
   HapticPlayer haptic_;
@@ -178,6 +184,9 @@ class Robot {
   bool birthdayDirty_ = false;
   uint32_t lastNoticedAt_ = 0;  // a touch or a word (0 = none yet)
   void partyStep(uint32_t now);
+  void victoryStep(uint32_t now);
+  // A show (the party or "we won") owns the screen, the speaker, the buzzer and the pads.
+  bool showActive() const { return party_.active() || victory_.active(); }
   float volts_ = 0.0f;
 
   uint32_t now_ = 0;

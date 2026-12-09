@@ -32,6 +32,8 @@ enum class SoundId : uint8_t {
   Huh,    // "woo-ee?" — heard its name: "yes?" (voice commands, update 24)
   BirthdaySong,  // "Happy Birthday" (the melody is public domain), ~10 s (update 38)
   Song,          // a recorded clip, not a synth (audio/SongClip.h): "Hey Ivy" + two claps (update 44)
+  Kiss,          // "mwah!" (update 52.3)
+  Victory,       // "we won!": 23 s of fanfare and fireworks (update 52.3)
   Count
 };
 

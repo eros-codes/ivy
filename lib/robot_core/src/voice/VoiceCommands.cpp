@@ -13,9 +13,6 @@ const char* voiceCommandName(VoiceCommand c) {
     case VoiceCommand::Hello: return "hello";
     case VoiceCommand::HowAreYou: return "how are you";
     case VoiceCommand::Eat: return "time to eat";
-    case VoiceCommand::EatBreakfast: return "eat breakfast";
-    case VoiceCommand::EatLunch: return "eat lunch";
-    case VoiceCommand::EatDinner: return "eat dinner";
     case VoiceCommand::EatToast: return "eat toast";
     case VoiceCommand::EatEgg: return "eat an egg";
     case VoiceCommand::EatCereal: return "eat cereal";
@@ -38,6 +35,15 @@ const char* voiceCommandName(VoiceCommand c) {
     case VoiceCommand::DrawSelf: return "draw yourself";
     case VoiceCommand::DrawCar: return "draw a car";
     case VoiceCommand::LookAtMe: return "look at me";
+    case VoiceCommand::Insult: return "(an insult)";
+    case VoiceCommand::Sorry: return "i am sorry";
+    case VoiceCommand::Praise: return "well done";
+    case VoiceCommand::Kiss: return "give me a kiss";
+    case VoiceCommand::AskLove: return "do you love me";
+    case VoiceCommand::Bye: return "bye ivy";
+    case VoiceCommand::Thanks: return "thank you";
+    case VoiceCommand::ImSad: return "i am sad";
+    case VoiceCommand::WeWon: return "we won";
     default: return "?";
   }
 }
@@ -117,15 +123,6 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Eat, "are you hungry", nullptr},
     {VoiceCommand::Eat, "eat something", nullptr},
     {VoiceCommand::Eat, "eat your food", nullptr},
-    {VoiceCommand::EatBreakfast, "eat breakfast", nullptr},
-    {VoiceCommand::EatBreakfast, "have breakfast", nullptr},
-    {VoiceCommand::EatBreakfast, "breakfast time", nullptr},
-    {VoiceCommand::EatLunch, "eat lunch", nullptr},
-    {VoiceCommand::EatLunch, "have lunch", nullptr},
-    {VoiceCommand::EatLunch, "lunch time", nullptr},
-    {VoiceCommand::EatDinner, "eat dinner", nullptr},
-    {VoiceCommand::EatDinner, "have dinner", nullptr},
-    {VoiceCommand::EatDinner, "dinner time", nullptr},
     // one dish
     {VoiceCommand::EatToast, "eat toast", nullptr},
     {VoiceCommand::EatToast, "eat some toast", nullptr},
@@ -184,6 +181,60 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::LookAtMe, "look at me", nullptr},
     {VoiceCommand::LookAtMe, "look here", nullptr},
     {VoiceCommand::LookAtMe, "eyes on me", nullptr},
+    // ---- update 52.3: talking to it. Two words at least: one short word is too easily heard
+    // in anything ("fuck" alone, "sorry" alone, "no", "stop" are not here on purpose). "ivy" only
+    // in "bye ivy": its name at the end of a phrase may wake it up again.
+    // insults and swearing → hurt (it never swears back)
+    {VoiceCommand::Insult, "fuck you", nullptr},
+    {VoiceCommand::Insult, "fuck off", nullptr},
+    {VoiceCommand::Insult, "shut up", nullptr},
+    {VoiceCommand::Insult, "i hate you", nullptr},
+    {VoiceCommand::Insult, "you are stupid", nullptr},
+    {VoiceCommand::Insult, "stupid robot", nullptr},
+    {VoiceCommand::Insult, "bad robot", nullptr},
+    {VoiceCommand::Insult, "you are ugly", nullptr},
+    {VoiceCommand::Insult, "you are dumb", nullptr},
+    {VoiceCommand::Insult, "you are useless", nullptr},
+    {VoiceCommand::Insult, "you suck", nullptr},
+    {VoiceCommand::Insult, "go away", nullptr},
+    // sorry
+    {VoiceCommand::Sorry, "i am sorry", nullptr},
+    {VoiceCommand::Sorry, "im sorry", nullptr},
+    {VoiceCommand::Sorry, "sorry about that", nullptr},
+    {VoiceCommand::Sorry, "forgive me", nullptr},
+    {VoiceCommand::Sorry, "i apologize", nullptr},
+    // praise (more of it is under "i love you": you are cute, good robot, good job)
+    {VoiceCommand::Praise, "well done", nullptr},
+    {VoiceCommand::Praise, "nice job", nullptr},
+    {VoiceCommand::Praise, "great job", nullptr},
+    {VoiceCommand::Praise, "you are smart", nullptr},
+    {VoiceCommand::Praise, "you are the best", nullptr},
+    {VoiceCommand::Praise, "you are beautiful", nullptr},
+    // a kiss
+    {VoiceCommand::Kiss, "give me a kiss", nullptr},
+    {VoiceCommand::Kiss, "kiss me", nullptr},
+    {VoiceCommand::Kiss, "send me a kiss", nullptr},
+    // do you love me
+    {VoiceCommand::AskLove, "do you love me", nullptr},
+    {VoiceCommand::AskLove, "do you like me", nullptr},
+    // bye
+    {VoiceCommand::Bye, "bye ivy", nullptr},
+    {VoiceCommand::Bye, "goodbye", nullptr},
+    {VoiceCommand::Bye, "bye bye", nullptr},
+    {VoiceCommand::Bye, "see you later", nullptr},
+    // thank you
+    {VoiceCommand::Thanks, "thank you", nullptr},
+    {VoiceCommand::Thanks, "thanks a lot", nullptr},
+    // I am sad
+    {VoiceCommand::ImSad, "i am sad", nullptr},
+    {VoiceCommand::ImSad, "im sad", nullptr},
+    {VoiceCommand::ImSad, "i feel sad", nullptr},
+    // update 52.3: the victory show
+    {VoiceCommand::WeWon, "we won", nullptr},
+    {VoiceCommand::WeWon, "we did it", nullptr},
+    {VoiceCommand::WeWon, "you won", nullptr},
+    {VoiceCommand::WeWon, "i won", nullptr},
+    {VoiceCommand::WeWon, "we are the winners", nullptr},
 };
 
 const int kVoicePhraseCount = static_cast<int>(sizeof(kVoicePhrases) / sizeof(kVoicePhrases[0]));
