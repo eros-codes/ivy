@@ -70,6 +70,8 @@ void SerialConsole::printHelp() {
   Console.println("  WIN                     the \"we won!\" show (23 s; holding the head ends it)");
   Console.println("  CAL=1 / CAL=0           stream raw sensor values / stop");
   Console.println("  STATUS | MEMORY | FORGET | NOSLEEP=1 | NOSLEEP=0");
+  Console.println("  GREET=1 / GREET=0       a hello for whoever the camera sees showing up: on / off (remembered)");
+  Console.println("  LEAVE=1 / LEAVE=0       a sad look after someone walking out of the picture: on / off (remembered)");
   Console.println("  tests: LIGHT=0..1 | LIGHT=AUTO | SLEPT=hours | IDLE=minutes | TESTMODE=1/0 | UNHEARD");
   Console.println("  SLEEPLOG                the night: state, light, clock, why awake - every 10 min");
   Console.println("  TAP | PET               fake touch (face + sound + motor without the TTP223s)");
@@ -379,6 +381,13 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
       r.behavior().debugIdle(static_cast<uint32_t>(m * 60000.0f), millis());
       Console.printf("idle: as if untouched for %.1f min\n", m);
     }
+  } else if (std::strcmp(line, "GREET=1") == 0 || std::strcmp(line, "GREET=0") == 0) {  // update 52.4
+    gGreetOn = line[6] == '1';
+    Console.printf("camera hello %s %s\n", gGreetOn.load() ? "ON" : "OFF", saveCamGreet() ? "(saved)" : "(NOT saved - until reset)");
+  } else if (std::strcmp(line, "LEAVE=1") == 0 || std::strcmp(line, "LEAVE=0") == 0) {  // update 52.4
+    gLeaveOn = line[6] == '1';
+    Console.printf("sad look after someone leaving %s %s\n", gLeaveOn.load() ? "ON" : "OFF",
+                   saveCamGreet() ? "(saved)" : "(NOT saved - until reset)");
   } else if (std::strcmp(line, "TESTMODE=1") == 0 || std::strcmp(line, "TESTMODE=0") == 0) {
     r.behavior().setTestMode(line[9] == '1', millis());
     Console.println(line[9] == '1' ? "test mode: no meals / bath, not 'just switched on'" : "test mode off");

@@ -858,6 +858,7 @@ void startTasks(const TaskDevices& d) {
   }
   loadImuCal();   // update 51: IMUCAL's three-pose numbers, if it was ever run
   loadFaceOn();   // update 52: FACE=1 / FACE=0
+  loadCamGreet();  // update 52.4: GREET=1/0, LEAVE=1/0
   loadMicSens();  // update 50/51
   {
     const float m = gMicSens.load(), v = gVoiceSens.load();

@@ -638,6 +638,12 @@ constexpr float kAffectionVoiceLove = 0.004f;    // like a tap (the daily cap ap
 // update 52.3: insults, sorry, praise, a kiss
 constexpr float kAffectionInsult = 0.004f;       // an insult takes back what an "I love you" gives
 constexpr uint32_t kHurtMemoryMs = 3UL * 60UL * 1000UL;  // still hurt this long (a sorry ends it)
+// Update 52.4: the camera's hello and goodbye
+constexpr uint32_t kArrivalHelloGapMs = 60UL * 1000UL;  // a hello for someone showing up: one a minute at most
+constexpr uint32_t kDurArrivalHello = 1500;
+constexpr uint32_t kLeaveSadMinStayMs = 8000;            // only for someone who stayed at least this long
+constexpr uint32_t kLeaveSadGapMs = 60UL * 1000UL;
+constexpr uint32_t kDurLeaveSad = 2200;                  // the eyes on the way out, a little sad
 constexpr uint32_t kDurSulk = 4000;              // insulted again while hurt
 // update 25: eating, the bath, hobbies, "look at me" by voice
 constexpr int kVoiceMealEarlyMin = 60;            // a meal asked for up to an hour early is that meal; otherwise a snack

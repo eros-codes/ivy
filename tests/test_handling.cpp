@@ -664,8 +664,8 @@ TEST(SomeoneComingInWakesATiredNap) {
 }
 
 TEST(WalkingOutAndBackIsNoticedAgain) {
-  // Update 23: walking out of view needs no reaction; coming back is a new arrival, noticed
-  // right away (not three minutes later).
+  // Update 23: coming back is a new arrival, noticed right away (not three minutes later).
+  // (Update 52.4: someone who only stayed a few seconds still isn't seen off.)
   BehaviorEngine b;
   b.begin(0, 1);
   BehaviorContext c = noon(1000);
@@ -817,4 +817,69 @@ TEST(BatteryBarsAndChargingFromTheVoltage) {
   b.r.setBatteryVoltage(3.80f);  // taken out: down again
   b.run(12000);
   CHECK(!b.r.status().batteryCharging);
+}
+
+// ---- update 52.4: the camera's hello and goodbye
+TEST(SomeoneShowingUpGetsAHelloButOnlyOnceAMinute) {
+  BehaviorEngine b;
+  b.begin(0, 1);
+  BehaviorContext c = noon(1000);
+  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
+  CHECK(b.activeReaction() == ReactionKind::Greeting);
+  run(b, c, 5000, 500);
+  send(b, c, EventType::PersonLeft, 1.0f, -0.9f, -0.1f);
+  run(b, c, 20000, 500);
+  send(b, c, EventType::PersonAppeared, 1.0f, -0.7f, -0.1f);  // the next one, half a minute later
+  CHECK(b.activeReaction() == ReactionKind::PersonSeen);       // only the curious look
+  run(b, c, 60000, 500);
+  send(b, c, EventType::PersonLeft, 0.0f);
+  send(b, c, EventType::PersonAppeared, 1.0f, 0.3f, -0.1f);   // a minute on: a hello again
+  CHECK(b.activeReaction() == ReactionKind::Greeting);
+}
+
+TEST(GreetOffMeansTheOldCuriousLook) {
+  BehaviorEngine b;
+  b.begin(0, 1);
+  b.setCameraGreetings(false, true);
+  BehaviorContext c = noon(1000);
+  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
+  CHECK(b.activeReaction() == ReactionKind::PersonSeen);
+}
+
+TEST(SomeoneWhoStayedIsSeenOffALittleSad) {
+  BehaviorEngine b;
+  b.begin(0, 1);
+  BehaviorContext c = noon(1000);
+  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
+  run(b, c, 15000, 500);
+  send(b, c, EventType::PersonLeft, 1.0f, -0.9f, -0.1f);
+  const FaceDirective d = faceAt(b, c);
+  CHECK(d.expr == Expression::Sad);
+  CHECK(d.gazeOverride);
+  CHECK_NEAR(d.gazeX, -0.9f, 0.01f);  // the eyes go where they went
+}
+
+TEST(APasserByOrSomeoneLongGoneIsNotSeenOff) {
+  BehaviorEngine b;
+  b.begin(0, 1);
+  BehaviorContext c = noon(1000);
+  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
+  run(b, c, 3000, 500);
+  send(b, c, EventType::PersonLeft, 1.0f, -0.9f, -0.1f);  // only passed by
+  CHECK(faceAt(b, c).expr != Expression::Sad);
+  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
+  run(b, c, 15000, 500);
+  send(b, c, EventType::PersonLeft, 0.0f);  // nobody saw them go (the 3-minute timeout)
+  CHECK(faceAt(b, c).expr != Expression::Sad);
+}
+
+TEST(LeaveOffMeansNoSadGoodbye) {
+  BehaviorEngine b;
+  b.begin(0, 1);
+  b.setCameraGreetings(true, false);
+  BehaviorContext c = noon(1000);
+  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
+  run(b, c, 15000, 500);
+  send(b, c, EventType::PersonLeft, 1.0f, -0.9f, -0.1f);
+  CHECK(faceAt(b, c).expr != Expression::Sad);
 }

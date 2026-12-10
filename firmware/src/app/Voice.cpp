@@ -190,6 +190,20 @@ void detectTask(void*) {
       postEvent(robot::makeEvent(robot::EventType::VoiceCommand, now, static_cast<float>(cmd), r->prob[0]));
       Console.printf("voice: %s (sure %.2f, level %.0f dBFS)\n", robot::voiceCommandName(static_cast<robot::VoiceCommand>(cmd)),
                      r->prob[0], gLastLevel.load());
+      // Update 52.4: what else it might have been - the next guesses and how sure of each, to
+      // see which phrase a misheard one loses to (and how close it was).
+      if (r->num > 1) {
+        Console.print("       next guesses:");
+        for (int i = 1; i < r->num && i < 3; ++i) {
+          const int c = r->command_id[i];
+          Console.printf(" %s (%.2f)%s",
+                         c >= 0 && c < static_cast<int>(robot::VoiceCommand::Count)
+                             ? robot::voiceCommandName(static_cast<robot::VoiceCommand>(c))
+                             : "?",
+                         r->prob[i], i + 1 < r->num && i + 1 < 3 ? "," : "");
+        }
+        Console.println();
+      }
     } else {
       ++gUnheard;
       postEvent(robot::makeEvent(robot::EventType::VoiceUnheard, now));
@@ -318,7 +332,7 @@ void printStatus() {
   Console.println("            eat pizza (toast, an egg, cereal, kebab, noodles, a burger, soup, salad) | take a bath |");
   Console.println("            read a book | drink some tea | start coding | draw something (a house, a cat, a flower,");
   Console.println("            the sun, a heart, yourself, a car) | look at me |");
-  Console.println("            i am sorry | well done | give me a kiss | do you love me | bye ivy | thank you |");
+  Console.println("            (i am) sorry, forgive me | well done | give me a kiss | do you love me | bye ivy | thank you |");
   Console.println("            i am sad | we won (we did it, you won) | and insults (shut up, i hate you ...)");
   Console.println("            (VOICELIST: every phrase)");
   Console.println("  or two claps instead of a command: the song");

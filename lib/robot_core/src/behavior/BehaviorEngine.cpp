@@ -203,6 +203,10 @@ void BehaviorEngine::lookAtPerson(const Event& e, uint32_t now) {
 // else (following, the periodic glances) pulls the eyes away.
 bool BehaviorEngine::busy() const { return solo_ != Solo::None || routine_ != Routine::None; }
 
+bool BehaviorEngine::wantsSorry(uint32_t now) const {
+  return (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) || wake_ == WakeMood::Upset || mood_.valence < -0.2f;
+}
+
 bool BehaviorEngine::busyGlance(uint32_t now) {
   if (anyBusyGlance_ && now - lastBusyGlanceAt_ < cfg::kBusyGlanceGapMs) return false;
   anyBusyGlance_ = true;
@@ -1070,6 +1074,7 @@ void BehaviorEngine::handleAwake(const Event& e, const BehaviorContext& ctx, boo
       break;
 
     case EventType::PersonAppeared:
+      arrivedAt_ = now ? now : 1;  // (update 52.4: for "a little sad when they go")
       if (reactions_.active() && reactions_.current().kind == ReactionKind::Lonely) reactions_.clear();
       if (busy()) {  // busy: a quick glance, then back to work
         rememberPerson(e, now);
@@ -1088,9 +1093,36 @@ void BehaviorEngine::handleAwake(const Event& e, const BehaviorContext& ctx, boo
         playGreeting(ctx);
         break;
       }
+      // Update 52.4: a hello for whoever shows up — warmer the closer you two are. Not for every
+      // passer-by (one a minute at most), and not while it's hurt.
+      if (arrivalHello_ && (lastArrivalHelloAt_ == 0 || now - lastArrivalHelloAt_ >= cfg::kArrivalHelloGapMs) &&
+          !wantsSorry(now)) {
+        const bool close = affection_ >= cfg::kGreetingAffection;
+        if (react(ReactionKind::Greeting, close ? Expression::Excited : Expression::Happy,
+                  close ? cfg::kDurArrivalHello + 500 : cfg::kDurArrivalHello, SoundId::Trill, HapticId::None, ctx,
+                  close ? 0.6f : 0.45f)) {
+          lastArrivalHelloAt_ = now ? now : 1;
+          hopAt_ = now ? now : 1;
+          break;
+        }
+      }
       react(ReactionKind::PersonSeen, Expression::Curious,
             rng_.range(cfg::kDurCuriousMin, cfg::kDurCuriousMax), SoundId::None, HapticId::None, ctx);
       break;
+
+    case EventType::PersonLeft: {
+      // Update 52.4: someone who stayed a while walks out of the picture: the eyes follow them
+      // out, a little sad. Not when they're just gone for long (no one saw them go), not while it's
+      // busy, not for someone who only passed by, and once a minute at most.
+      const bool stayed = arrivedAt_ != 0 && now - arrivedAt_ >= cfg::kLeaveSadMinStayMs;
+      arrivedAt_ = 0;
+      if (!leaveSad_ || e.intensity < 0.5f || busy() || !stayed) break;
+      if (lastLeaveSadAt_ != 0 && now - lastLeaveSadAt_ < cfg::kLeaveSadGapMs) break;
+      lookAt(e.dirX, e.dirY, now, cfg::kDurLeaveSad);
+      if (react(ReactionKind::PersonSeen, Expression::Sad, cfg::kDurLeaveSad, SoundId::None, HapticId::None, ctx))
+        lastLeaveSadAt_ = now ? now : 1;
+      break;
+    }
 
 
     case EventType::PersonMoved: {
@@ -1289,8 +1321,7 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
       break;
     }
     case VoiceCommand::Sorry: {
-      const bool hurt = (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) || wake_ == WakeMood::Upset ||
-                        mood_.valence < -0.2f;
+      const bool hurt = wantsSorry(now);
       if (!hurt) {  // nothing to forgive: "for what?" — curious and a "huh?" (52.3b: the puzzled face and
         // its sound were the same as "I didn't understand", so it looked as if it hadn't heard)
         questionAt_ = now ? now : 1;

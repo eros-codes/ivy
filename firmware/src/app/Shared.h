@@ -84,6 +84,12 @@ extern std::atomic<uint32_t> gFaceHits;
 extern std::atomic<bool> gFaceOn;
 void loadFaceOn();   // from the flash (a task with its stack in internal RAM)
 bool saveFaceOn();
+// Update 52.4: the camera's hello for whoever shows up (GREET=1/0) and the sad look after someone
+// walking out (LEAVE=1/0) - both on unless switched off (remembered).
+extern std::atomic<bool> gGreetOn;
+extern std::atomic<bool> gLeaveOn;
+void loadCamGreet();
+bool saveCamGreet();
 enum class FaceLoad : int { NotLoaded = 0, Loading = 1, Ready = 2, Failed = -1, NoRoom = -2 };
 extern std::atomic<bool> gStartupDone;               // voice and Wi-Fi have started (update 52.1)
 extern std::atomic<int> gFaceMinKb;                  // FACEMIN=: internal RAM it must find free (update 52.2)

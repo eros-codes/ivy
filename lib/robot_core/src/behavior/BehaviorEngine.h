@@ -196,6 +196,9 @@ class BehaviorEngine {
     return state_ == Activity::Sleep && !sleepKindPending_ && sleepKind_ == SleepKind::TiredNap && !backNap_;
   }
   WakeMood wakeMood() const { return wake_; }
+  // Update 52.4: hurt or cross right now - something a "sorry" would be for. (While it is, a
+  // command heard as "i am sad" is taken as a sorry: the two sound alike.)
+  bool wantsSorry(uint32_t now) const;
   float anger() const { return anger_; }  // 1 = as cross as it gets (only while WakeMood::Upset)
 
   // Test / simulator / serial-console helpers.
@@ -218,6 +221,12 @@ class BehaviorEngine {
   // … and test mode: no meals / bath (they'd keep it up in the middle of a test), and not
   // "just switched on" (that changes the rules of the first sleep).
   void setTestMode(bool on, uint32_t now);
+  // Update 52.4: someone showing up gets a hello (not every passer-by: one a minute at most), and
+  // someone walking out of the picture is followed with the eyes, a little sad. GREET=0 / LEAVE=0.
+  void setCameraGreetings(bool hello, bool sadLeave) {
+    arrivalHello_ = hello;
+    leaveSad_ = sadLeave;
+  }
   bool testMode() const { return testMode_; }
   void debugStartMeal(uint32_t now, int meal = -1);  // -1: the next meal kind in turn
   void debugStartBath(uint32_t now);
@@ -384,6 +393,11 @@ class BehaviorEngine {
   uint32_t lastSootheAt_ = 0;
   uint32_t hurtAt_ = 0;          // update 52.3: when it was last insulted (0 = forgiven / never)
   int hurtCount_ = 0;            // insults since it last forgave
+  bool arrivalHello_ = true;     // update 52.4: see setCameraGreetings()
+  bool leaveSad_ = true;
+  uint32_t lastArrivalHelloAt_ = 0;
+  uint32_t lastLeaveSadAt_ = 0;
+  uint32_t arrivedAt_ = 0;       // when the person now in front showed up (0 = nobody)
   uint32_t nextHmphAt_ = 0;
   uint32_t grumbleAt_ = 0;         // nap woken badly: the short grumble after the surprise
   bool lastNight_ = false;  // night(ctx) at the last update

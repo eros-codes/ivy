@@ -32,7 +32,7 @@ The robot's behaviour core (`lib/robot_core`) is a C++ library with no hardware 
 
 **Motion (BMI160):** gentle and hard shakes, knocks, being tossed in the air, falling, being turned upside down, and dozing off when laid on its back.
 
-**Camera (no image is ever stored):** follows people with its eyes, notices them arriving and leaving, and plays peekaboo (hand over the camera → "found you!"). Face detection can be tried with `FACE=1`: it then also copies a head tilt and a smile.
+**Camera (no image is ever stored):** follows people with its eyes, says hello when someone shows up, follows someone who stayed with its eyes as they walk out (a little sad), and plays peekaboo (hand over the camera → "found you!"). Face detection can be tried with `FACE=1`: it then also copies a head tilt and a smile.
 
 **Sound and music (INMP441):**
 - Tells real music apart from talking, fans and room noise, and dances to the beat; it moves more in the loud parts of the song.
@@ -55,7 +55,7 @@ The robot's behaviour core (`lib/robot_core`) is a C++ library with no hardware 
 | read a book / drink some tea / start coding | hobbies |
 | draw something, draw a house (a cat, a flower, the sun, a heart, yourself, a car) | drawing |
 | look at me | looks at you for a few seconds |
-| i am sorry / sorry about that / forgive me | forgives you (two insults need two sorries) — or "for what?" |
+| sorry / i am sorry / forgive me / please forgive me | forgives you (two insults need two sorries) — or "for what?". While it's hurt, "i am sad" counts as a sorry too (the two sound alike) |
 | shut up, i hate you, you are stupid, bad robot … | hurt (it never swears back); twice in a row: it sulks |
 | well done / you are smart / you are the best | shy and proud |
 | give me a kiss / kiss me | sends you a kiss (not while it's hurt) |
@@ -141,7 +141,7 @@ Or open the root `CMakeLists.txt` in **Qt Creator** and run `robot_sim`. If Qt i
 
 ### Tests
 ```bash
-./build/robot_tests              # all of them (340 tests)
+./build/robot_tests              # all of them (348 tests)
 ./build/robot_tests Voice        # only tests with Voice in their name
 ```
 
@@ -210,6 +210,8 @@ Type them in the Serial Monitor (115200) or on the web page. Upper or lower case
 | `STATUS` / `MEMORY` / `FORGET` | status / affection and days / wipe the memory |
 | `CAL=1` / `CAL=0` | stream raw sensor values (for `serial_plot.py`) / stop |
 | `NOSLEEP=1` / `NOSLEEP=0` | turn the night-time light sleep off and on |
+| `GREET=1` / `GREET=0` | the hello for whoever the camera sees showing up (one a minute at most): on / off (remembered) |
+| `LEAVE=1` / `LEAVE=0` | the sad look after someone who stayed walks out of the picture: on / off (remembered) |
 | `TAP` / `PET` / `HELLO` | a fake touch or pet / the birthday animation |
 | `SOLO` / `HICCUP` / `CLAP` | a hobby right now / hiccups / a fake loud noise |
 | `MEAL` / `MEAL=B\|L\|D` / `BATH` / `ROUTINE` | meal / bath / today's times |

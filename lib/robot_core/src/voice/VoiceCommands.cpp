@@ -182,7 +182,7 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::LookAtMe, "look here", nullptr},
     {VoiceCommand::LookAtMe, "eyes on me", nullptr},
     // ---- update 52.3: talking to it. Two words at least: one short word is too easily heard
-    // in anything ("fuck" alone, "sorry" alone, "no", "stop" are not here on purpose). "ivy" only
+    // in anything ("fuck" alone, "no", "stop" are not here on purpose; "sorry" alone came in 52.4). "ivy" only
     // in "bye ivy": its name at the end of a phrase may wake it up again.
     // insults and swearing → hurt (it never swears back)
     {VoiceCommand::Insult, "fuck you", nullptr},
@@ -207,6 +207,8 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Sorry, "im sorry", nullptr},
     {VoiceCommand::Sorry, "sorry about that", nullptr},
     {VoiceCommand::Sorry, "forgive me", nullptr},
+    {VoiceCommand::Sorry, "please forgive me", nullptr},  // 52.4: "forgive me" alone wasn't caught;
+    {VoiceCommand::Sorry, "forgive me please", nullptr},  //  a longer one stands out more
     {VoiceCommand::Sorry, "i apologize", nullptr},
     // 52.3b: "sorry" the way it's said here — "sori" /SeRm/, not the model's American "sari" /SnRm/
     {VoiceCommand::Sorry, "i am sori", "i aM SeRm"},
@@ -219,6 +221,14 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Sorry, "im sowri", "iM SbRm"},
     {VoiceCommand::Sorry, "i am suri", "i aM SwRm"},
     {VoiceCommand::Sorry, "im suri", "iM SwRm"},
+    // 52.4: "sorry" on its own too (asked for, an exception to the two-words rule above). It was
+    // heard as "i am sad": both are "I'm" + a short word with an s. Alone it shares nothing with
+    // it. Heard by mistake while nothing is wrong, it only costs a "huh?".
+    {VoiceCommand::Sorry, "sorry", nullptr},
+    {VoiceCommand::Sorry, "sori", "SeRm"},
+    {VoiceCommand::Sorry, "sowri", "SbRm"},
+    {VoiceCommand::Sorry, "suri", "SwRm"},
+    {VoiceCommand::Sorry, "so sorry", nullptr},
     // praise (more of it is under "i love you": you are cute, good robot, good job)
     {VoiceCommand::Praise, "well done", nullptr},
     {VoiceCommand::Praise, "nice job", nullptr},

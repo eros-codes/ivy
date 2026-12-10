@@ -220,6 +220,13 @@ void Robot::dispatch(Event e) {
     }
     return;
   }
+  // Update 52.4: "sorry" said here was heard as "i am sad" (both "I'm" + a short word with an s).
+  // Hurt or cross, a sorry is what it's waiting for - so "i am sad" then counts as one.
+  if (e.type == EventType::VoiceCommand && static_cast<VoiceCommand>(static_cast<int>(e.intensity)) == VoiceCommand::ImSad &&
+      behavior_.activity() != Activity::Sleep && behavior_.wantsSorry(now_)) {
+    e.intensity = static_cast<float>(static_cast<int>(VoiceCommand::Sorry));
+    log("voice: \"i am sad\" taken as a sorry (it is hurt)");
+  }
   if (e.type == EventType::VoiceWake || e.type == EventType::VoiceCommand || e.type == EventType::VoiceClaps)
     lastNoticedAt_ = now_ ? now_ : 1;
   switch (e.type) {

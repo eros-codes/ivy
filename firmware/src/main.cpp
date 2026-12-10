@@ -291,6 +291,7 @@ void loop() {
     hints.deepSleep = false;
   }
   app::publishHints(hints);
+  core.behavior().setCameraGreetings(app::gGreetOn.load(), app::gLeaveOn.load());  // update 52.4: GREET= / LEAVE=
   console.poll(core, rtcClock, touch, store);
   if (app::net::visitedRecently(now)) console.stayAwake(fw::kWifiAwakeMs);  // the page / telnet open
   // Update 45.1: Wi-Fi is off only while the chip really light-sleeps; any other time it's on.

@@ -56,6 +56,23 @@ void loadFaceOn() {
   p.end();
 }
 
+// Update 52.4: GREET=1/0, LEAVE=1/0 (namespace "greet"); nothing saved = both on.
+void loadCamGreet() {
+  Preferences p;
+  if (!p.begin("greet", true)) return;
+  gGreetOn = p.getBool("hello", true);
+  gLeaveOn = p.getBool("leave", true);
+  p.end();
+}
+
+bool saveCamGreet() {
+  Preferences p;
+  if (!p.begin("greet", false)) return false;
+  const bool ok = p.putBool("hello", gGreetOn.load()) > 0 && p.putBool("leave", gLeaveOn.load()) > 0;
+  p.end();
+  return ok;
+}
+
 bool saveFaceOn() {
   Preferences p;
   if (!p.begin("face", false)) return false;
@@ -128,6 +145,8 @@ std::atomic<int> gCamFps{0};
 std::atomic<uint32_t> gFaceTries{0};
 std::atomic<uint32_t> gFaceHits{0};
 std::atomic<bool> gFaceOn{fw::kFaceDetection};
+std::atomic<bool> gGreetOn{true};
+std::atomic<bool> gLeaveOn{true};
 std::atomic<bool> gStartupDone{false};
 std::atomic<int> gFaceMinKb{fw::kFaceMinInternalKb};
 std::atomic<int> gFaceLoad{static_cast<int>(FaceLoad::NotLoaded)};

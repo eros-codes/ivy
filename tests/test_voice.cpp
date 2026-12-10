@@ -516,3 +516,37 @@ TEST(TheNewSentencesAllAnswer) {
     CHECK(b.r.status().reaction == ReactionKind::Voice);
   }
 }
+
+// ---- update 52.4
+TEST(SorryAloneAndThePleaseFormsAreSentences) {
+  const char* want[] = {"sorry", "sori", "please forgive me", "forgive me please"};
+  for (const char* w : want) {
+    bool found = false;
+    for (int i = 0; i < kVoicePhraseCount; ++i)
+      found |= kVoicePhrases[i].command == VoiceCommand::Sorry && std::strcmp(kVoicePhrases[i].text, w) == 0;
+    CHECK(found);
+  }
+}
+
+TEST(HurtISadCountsAsASorry) {  // "sorry" said here was heard as "i am sad"
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::Insult);
+  b.run(4000);
+  b.say(VoiceCommand::ImSad);
+  b.run(300);
+  CHECK(b.r.status().expression == Expression::Content);  // forgiven
+  b.run(3000);
+  b.say(VoiceCommand::Kiss);  // friends again
+  b.run(200);
+  CHECK(b.face().heartAt != 0);
+}
+
+TEST(NotHurtISadStillComfortsYou) {
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::ImSad);
+  b.run(200);
+  CHECK(b.r.status().reaction == ReactionKind::Voice);
+  CHECK(b.r.status().expression == Expression::Content);
+}
