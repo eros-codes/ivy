@@ -510,6 +510,10 @@ void publishLive(const robot::VisionPipeline& vision, uint32_t now, int rotate) 
   gLiveSeq.fetch_add(1);  // even: ready
 }
 
+// Update 53.1: set while the face models load; still set at the next start = that load crashed.
+RTC_NOINIT_ATTR uint32_t gFaceLoadingMark;
+constexpr uint32_t kFaceLoadingMagic = 0xFACE0531u;
+
 robot::VisionPipeline* makeVision() {
   constexpr size_t kKeepFree = 48 * 1024;  // for the drivers' own buffers
   void* mem = nullptr;
@@ -538,6 +542,9 @@ void visionTask(void*) {
     return;
   }
   // Update 52: the face models load the first time face detection is on (FACE=1), not at start.
+  // Update 53.1: they load "squeezed": the internal RAM is held (all but kFaceSqueezeLeaveKb) while
+  // they load, so whatever ESP-DL would only *prefer* to put in internal RAM goes to PSRAM. Loaded
+  // the normal way only if that fails - and only with room for its full cost.
   auto loadFace = [&]() {
     const size_t in0 = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     const size_t ps0 = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
@@ -548,40 +555,82 @@ void visionTask(void*) {
       return;
     }
     gFaceLoad = static_cast<int>(FaceLoad::Loading);
+    gFaceLoadingMark = kFaceLoadingMagic;  // a crash from here on: not again at the next start
     const uint32_t t0 = millis();
-    // The models are made of many small parts; normally anything under 4 KB goes to internal RAM,
-    // which is scarce. While they load, even small parts go to PSRAM (update 52.1: from 16 bytes up;
-    // with 64, 56 KB still went to internal RAM).
-    heap_caps_malloc_extmem_enable(16);
-    const bool faceOk = dev.face->begin();
-    heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
+    bool squeezed = true;
+    bool faceOk = false;
+    for (int attempt = 0; attempt < 2 && !faceOk; ++attempt) {
+      squeezed = attempt == 0;
+      if (!squeezed) {
+        dev.face->end();
+        const size_t inNow = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (inNow < static_cast<size_t>(fw::kFaceKeepInternalKb + fw::kFaceNormalCostKb) * 1024) {
+          Console.printf("face detector: didn't load squeezed, and the normal way needs ~%d KB internal RAM free (%u now)\n",
+                         fw::kFaceKeepInternalKb + fw::kFaceNormalCostKb, static_cast<unsigned>(inNow / 1024));
+          break;
+        }
+        Console.println("face detector: didn't load squeezed - loading it the normal way");
+      }
+      // Holders: big blocks of internal RAM, given back right after loading.
+      void* hold[24] = {};
+      int holds = 0;
+      if (squeezed) {
+        const size_t leave = static_cast<size_t>(fw::kFaceSqueezeLeaveKb) * 1024;
+        while (holds < 24) {
+          const size_t freeB = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+          if (freeB <= leave + 1024) break;
+          size_t want = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+          if (want > freeB - leave) want = freeB - leave;
+          void* p = nullptr;
+          while (want >= 512 && !(p = heap_caps_malloc(want & ~size_t(15), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT))) want /= 2;
+          if (!p) break;  // only crumbs left
+          hold[holds++] = p;
+        }
+      }
+      // The models are made of many small parts; normally anything under 4 KB goes to internal RAM,
+      // which is scarce. While they load, even small parts go to PSRAM (update 52.1: from 16 bytes up;
+      // with 64, 56 KB still went to internal RAM).
+      heap_caps_malloc_extmem_enable(16);
+      faceOk = dev.face->begin();
+      heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
+      for (int i = 0; i < holds; ++i) heap_caps_free(hold[i]);
+    }
+    gFaceLoadingMark = 0;
     const size_t in1 = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     const size_t ps1 = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
     gFaceLoadInternalKb = in0 > in1 ? static_cast<int>((in0 - in1) / 1024) : 0;
     gFaceLoadPsramKb = ps0 > ps1 ? static_cast<int>((ps0 - ps1) / 1024) : 0;
-    Console.printf("face detector %s (%lu ms; took %d KB internal RAM, %d KB PSRAM)\n",
-                   faceOk ? "ready" : "failed to load (motion only)", static_cast<unsigned long>(millis() - t0),
-                   gFaceLoadInternalKb.load(), gFaceLoadPsramKb.load());
+    Console.printf("face detector %s%s (%lu ms; took %d KB internal RAM, %d KB PSRAM; ESPDet %d KB, MNP %d KB internal)\n",
+                   faceOk ? "ready" : "failed to load (motion only)", faceOk ? (squeezed ? ", squeezed" : ", the normal way") : "",
+                   static_cast<unsigned long>(millis() - t0), gFaceLoadInternalKb.load(), gFaceLoadPsramKb.load(),
+                   dev.face->espdetInternalKb(), dev.face->mnpInternalKb());
     dev.face->setLittleEndian(fw::kCamRgb565LittleEndian);
     gFaceThr1 = fw::kFaceStage1Score;
     gFaceThr2 = fw::kFaceStage2Score;
     dev.face->setThresholds(fw::kFaceStage1Score, fw::kFaceStage2Score);
     dev.face->setModel(fw::kFaceModel);
     if (dev.face->ok()) gFaceModel = static_cast<int>(dev.face->model());
-    Console.printf("face detectors: ESPDet-Pico %s, MSR+MNP %s; using %s\n", dev.face->has(drv::FaceModel::Espdet) ? "ok" : "FAILED",
-                   dev.face->has(drv::FaceModel::MsrMnp) ? "ok" : "FAILED",
+    Console.printf("face detectors: ESPDet-Pico %s, MSR %s; using %s\n", dev.face->has(drv::FaceModel::Espdet) ? "ok" : "FAILED",
+                   dev.face->has(drv::FaceModel::MsrMnp) ? "ok" : "not loaded (only with FACEMODEL=MSR)",
                    dev.face->ok() ? drv::faceModelName(dev.face->model()) : "none");
     printMemory();
     if (dev.face->ok() && in1 < static_cast<size_t>(fw::kFaceKeepInternalKb) * 1024) {  // (update 52.1)
       dev.face->end();
-      Console.printf("face detection: given back - it left only %u KB internal RAM (voice and Wi-Fi need more)\n",
-                     static_cast<unsigned>(in1 / 1024));
+      Console.printf("face detection: given back - it left only %u KB internal RAM (voice and Wi-Fi need %d)\n",
+                     static_cast<unsigned>(in1 / 1024), fw::kFaceKeepInternalKb);
       printMemory();
       gFaceLoad = static_cast<int>(FaceLoad::NoRoom);
       return;
     }
     gFaceLoad = static_cast<int>(dev.face->ok() ? FaceLoad::Ready : FaceLoad::Failed);
+    if (dev.face->ok()) memWatchRestart("face detection loaded");  // how low it goes with it running
   };
+  // Update 53.1: the last load never finished (a crash while loading): not again automatically.
+  if (gFaceLoadingMark == kFaceLoadingMagic) {
+    gFaceLoadingMark = 0;
+    gFaceLoad = static_cast<int>(FaceLoad::Failed);
+    Console.println("face detection: the robot restarted while it was loading last time - not loading it now (FACE=1 tries again)");
+  }
   bool faceWasOn = false;
   uint64_t faceSumUs = 0;
   uint32_t faceN = 0, faceHitsN = 0, faceMaxUs = 0, faceWindowAt = millis();

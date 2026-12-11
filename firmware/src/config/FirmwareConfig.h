@@ -10,30 +10,37 @@ namespace fw {
 
 // The firmware's update number: the boot banner and STATUS show it (update 51: it said 48 for
 // three updates - now it lives here, next to everything else that changes with an update).
-constexpr int kFirmwareUpdate = 52;
+constexpr int kFirmwareUpdate = 53;
+constexpr int kFirmwareFix = 1;  // 53.1: face detection loads squeezed (0 = none: shown as just "53")
 
 // ------------------------------------------------------- Wi-Fi (update 45) ---
 // The robot joins the home Wi-Fi (WIFI=name,password on the serial line or the web page) and
 // serves a page at http://ivy.local (or its IP): the live log, every serial command, and an
-// update upload. PlatformIO uploads over Wi-Fi too ([env:esp32s3_ota]) and its monitor can
-// watch the log over telnet. No home Wi-Fi saved, or it can't be reached: its own network
+// update upload. PlatformIO uploads over Wi-Fi too ([env:esp32s3_ota], ota_upload.py sends the
+// file to that same page - update 53). No home Wi-Fi saved, or it can't be reached: its own network
 // "Ivy-setup" for setting it. The radio is off only while the chip light-sleeps (it can't keep
 // Wi-Fi); for 10 minutes after starting, and while the page is in use, it doesn't light-sleep.
 constexpr bool kWifi = true;                       // false: no Wi-Fi at all (as before update 45)
-constexpr const char* kWifiHost = "ivy";           // http://ivy.local, telnet ivy.local
+constexpr const char* kWifiHost = "ivy";           // http://ivy.local
 constexpr const char* kWifiSetupAp = "Ivy-setup";  // its own network while it has no home Wi-Fi
 constexpr const char* kWifiDefaultPass = "ivy12345";  // web page, updates, Ivy-setup (WEBPASS=… changes it)
 constexpr uint32_t kWifiConnectWaitMs = 20000;     // home Wi-Fi not joined within this → Ivy-setup on too
 constexpr uint32_t kWifiRetryMs = 30000;           // then tries the home Wi-Fi again this often
-constexpr uint32_t kWifiAwakeMs = 60000;           // a web visit / telnet keeps it out of light sleep this long
+constexpr uint32_t kWifiAwakeMs = 60000;           // a web visit keeps it out of light sleep this long
 constexpr uint32_t kWifiBootAwakeMs = 10UL * 60UL * 1000UL;  // after starting: no light sleep this long (update 45.1)
-constexpr uint16_t kOtaPort = 3232;                // PlatformIO's espota upload
-constexpr uint16_t kTelnetPort = 23;               // pio device monitor --port socket://ivy.local:23
 constexpr size_t kLogCopyBytes = 32768;            // how much log the web page can catch up on (PSRAM)
-constexpr uint32_t kStackNet = 6144;               // internal RAM: an update writes the flash from this task
-// Wi-Fi takes ~35 KB of internal RAM (its buffers and tasks). Less free than this after the voice
-// recogniser: Wi-Fi stays off rather than starve the rest (SERVICE = one start with room for it).
-constexpr uint32_t kWifiMinInternalKb = 40;
+// Update 53: Wi-Fi on ESP-IDF itself (no Arduino WiFi / WebServer / ArduinoOTA / mDNS / telnet).
+// The page's server runs the Wi-Fi housekeeping too - one task instead of four.
+constexpr uint32_t kStackHttp = 5120;              // internal RAM: an update writes the flash from this task
+constexpr int kWifiStaticRxBuffers = 4;            // fixed receive buffers (internal RAM, 1.6 KB each; the standard is 8)
+constexpr bool kWifiWpa3 = false;                  // WPA3-only routers need true (+2.5 KB for the Wi-Fi task)
+constexpr uint32_t kWifiTaskStack = 4096;          // the Wi-Fi driver's task without WPA3 (6.5 KB with it)
+// A new firmware is on trial until its page (or the uploader) is reached over Wi-Fi; nobody in this
+// long, or a crash / reset before it: the chip goes back to the firmware it had before.
+constexpr uint32_t kWifiTrialMs = 5UL * 60UL * 1000UL;
+// Less internal RAM free than this after the voice recogniser: Wi-Fi stays off rather than starve
+// the rest (SERVICE = one start with room for it). Update 53 measures what it really takes (log).
+constexpr uint32_t kWifiMinInternalKb = 32;
 constexpr uint32_t kWifiReserveKb = 56;  // held for it while the voice recogniser starts (update 45.4)
 
 // ---------------------------------------------------------------- I2C ------
@@ -161,8 +168,12 @@ constexpr int kFaceEveryNFrames = 3;          // with face detection on: on ever
 // Update 52.1: the voice recogniser and Wi-Fi come first. The face models load only after both
 // have started, only with at least this much internal RAM free, and they are given back if less
 // than kFaceKeepInternalKb is left afterwards (update 52: loaded first, they left the voice none).
-constexpr int kFaceMinInternalKb = 70;
+// Update 53.1: they load "squeezed" (see Tasks.cpp), so they need far less than the 42 KB measured
+// the normal way: 40 to try. If squeezed fails, the normal way needs Keep + NormalCost.
+constexpr int kFaceMinInternalKb = 40;
 constexpr int kFaceKeepInternalKb = 30;
+constexpr int kFaceSqueezeLeaveKb = 16;  // internal RAM left for the rest during the 0.6 s of loading
+constexpr int kFaceNormalCostKb = 44;    // what loading took the normal way (update 53: 42 KB)
 // Which face detector (update 18): ESPDet-Pico (one stage, more accurate, also finds faces that
 // are very close / cut off at the edge; ~130-200 ms) or MsrMnp (the one before, ~45-65 ms).
 // If the chosen one doesn't load, the other one is used. Serial FACEMODEL=ESPDET / MSR to try.

@@ -7,7 +7,7 @@
 // اگر روی بردی با USB مستقیم آن را 1 کنی، Console روی هر دو مسیر می‌نویسد.
 //
 // آپدیت ۴۵ (Wi-Fi): هر چیزی که روی Console نوشته می‌شود یک کپی هم در یک حلقه‌ی ۳۲ کیلوبایتی
-// (PSRAM) می‌گیرد تا صفحه‌ی وب و telnet همان لاگ را نشان دهند؛ و خط‌هایی که از وب/telnet
+// (PSRAM) می‌گیرد تا صفحه‌ی وب همان لاگ را نشان دهد؛ و خط‌هایی که از وب
 // می‌آیند مثل تایپ روی سریال خوانده می‌شوند (SerialConsole تغییری نمی‌خواهد).
 // =============================================================================
 #pragma once
@@ -28,7 +28,7 @@ class DualSerial : public Stream {
 
 extern DualSerial Console;
 
-// Update 45: the log copy for the network (web page, telnet) and the network's typed lines.
+// Update 45: the log copy for the web page and the lines typed there.
 namespace tap {
 bool begin(size_t bytes);                         // the log copy (PSRAM); false = no memory
 uint32_t total();                                 // bytes written since boot (a running count)

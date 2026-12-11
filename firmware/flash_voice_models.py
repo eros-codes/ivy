@@ -75,8 +75,9 @@ with open(table) as f:
             offset = row[3].strip()
             size = int(row[4].strip(), 0)
 
-# Update 45: over Wi-Fi (espota) only the program is sent - the models stay on the chip.
-over_wifi = env.GetProjectOption("upload_protocol", "") == "espota"  # noqa: F821
+# Update 45: over Wi-Fi only the program is sent - the models stay on the chip
+# (update 53: "custom" = ota_upload.py, before it "espota").
+over_wifi = env.GetProjectOption("upload_protocol", "") in ("espota", "custom")  # noqa: F821
 
 if over_wifi:
     print("voice: upload over Wi-Fi - the speech models already on the chip stay as they are")

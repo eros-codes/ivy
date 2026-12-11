@@ -3,6 +3,7 @@
 #include <freertos/idf_additions.h>
 
 #include <Preferences.h>
+#include <Arduino.h>
 #include <esp_heap_caps.h>
 
 #include <cstring>
@@ -240,6 +241,28 @@ void printMemory() {
                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / 1024),
                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_DMA) / 1024),
                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+}
+
+// Update 53.1: the lowest the internal RAM went since a moment (Wi-Fi up, face detection loaded,
+// MEM=0) - what the voice, Wi-Fi and the rest really need left over, measured instead of guessed.
+namespace {
+uint32_t gWatchSince = 0;
+const char* gWatchWhy = nullptr;
+}  // namespace
+
+void memWatchRestart(const char* why) {
+  heap_caps_monitor_local_minimum_free_size_stop();
+  if (heap_caps_monitor_local_minimum_free_size_start() != ESP_OK) return;
+  gWatchSince = millis();
+  gWatchWhy = why;
+}
+
+void printMemoryLow() {
+  if (!gWatchWhy) return;
+  const uint32_t s = (millis() - gWatchSince) / 1000;
+  Console.printf("  lowest internal RAM free since %s (%lum%02lus ago): %u KB  (MEM=0 starts a new watch)\n", gWatchWhy,
+                 static_cast<unsigned long>(s / 60), static_cast<unsigned long>(s % 60),
+                 static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / 1024));
 }
 
 }  // namespace app

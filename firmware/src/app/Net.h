@@ -3,11 +3,14 @@
 //
 // ربات به Wi-Fi خانه وصل می‌شود (WIFI=اسم,رمز روی سریال یا از صفحه‌ی وب) و در
 // http://ivy.local (یا IP خودش) یک صفحه نشان می‌دهد: لاگ زنده، فرستادن هر فرمان سریال،
-// و آپلود firmware.bin. PlatformIO هم از روی Wi-Fi آپلود می‌کند ([env:esp32s3_ota]) و
-// مانیتورش با telnet لاگ را می‌گیرد. بدون Wi-Fi خانه (یا وقتی پیدا نشود) شبکه‌ی خودش
+// و آپلود firmware.bin. PlatformIO هم از روی Wi-Fi آپلود می‌کند ([env:esp32s3_ota]: اسکریپت
+// ota_upload.py فایل را به همین صفحه می‌فرستد). بدون Wi-Fi خانه (یا وقتی پیدا نشود) شبکه‌ی خودش
 // «Ivy-setup» روشن می‌شود تا از گوشی تنظیمش کنی.
 //
-// همه‌ی کارهای Wi-Fi در تسک خودش (هسته‌ی ۰) انجام می‌شود؛ main فقط درخواست می‌دهد.
+// آپدیت ۵۳: روی خود ESP-IDF (نه کتابخانه‌های Wi-Fi آردوینو): رم داخلی کمتر، بدون telnet.
+// firmware تازه «آزمایشی» است تا صفحه‌اش از روی Wi-Fi باز شود؛ نشد (یا قبلش کرش کرد) → نسخه‌ی قبلی.
+//
+// همه‌ی کارهای Wi-Fi در تسک سرور صفحه (هسته‌ی ۰) انجام می‌شود؛ main فقط درخواست می‌دهد.
 // شب (light sleep) Wi-Fi خاموش است: light sleep نمی‌تواند اتصال را نگه دارد.
 // =============================================================================
 #pragma once
@@ -22,7 +25,7 @@ namespace net {
 // begin() gives it back to Wi-Fi. Call before voice::begin().
 void reserveMemory();
 
-// Starts Wi-Fi (home network, or Ivy-setup), the web page, telnet and updates over Wi-Fi.
+// Starts Wi-Fi (home network, or Ivy-setup), the web page and updates over Wi-Fi.
 // Call once, after the voice recogniser took its memory. false = off or no memory for it.
 bool begin();
 
@@ -36,7 +39,7 @@ bool suspended();
 
 bool updating();                          // an update is being written: camera, mic and sleep off
 bool restartRequested();                  // RESTART, or an update finished: main saves, then restarts
-bool visitedRecently(uint32_t nowMs);     // the web page / telnet in use: stay out of light sleep
+bool visitedRecently(uint32_t nowMs);     // the web page in use: stay out of light sleep
 
 // Serial commands about Wi-Fi (the line as typed — names and passwords keep their case).
 // true = it was one of them (handled and echoed here).

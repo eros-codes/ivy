@@ -127,7 +127,7 @@ void saveMemory() {
 
 void setup() {
   app::Console.begin(115200);
-  app::tap::begin(fw::kLogCopyBytes);  // update 45: a copy of the log for the web page / telnet (from the start)
+  app::tap::begin(fw::kLogCopyBytes);  // update 45: a copy of the log for the web page (from the start)
   app::sharedInit();
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, fw::kI2cHz);
   // Woken from a battery-empty deep sleep: still empty → back to sleep (may not return).
@@ -136,7 +136,10 @@ void setup() {
   releaseUsbPins();
   delay(500);  // let the serial monitor catch up (and the TTP223s calibrate)
 
-  app::Console.printf("\n=== Ivy, the desk companion — firmware update %d ===\n", fw::kFirmwareUpdate);
+  if (fw::kFirmwareFix)
+    app::Console.printf("\n=== Ivy, the desk companion — firmware update %d.%d ===\n", fw::kFirmwareUpdate, fw::kFirmwareFix);
+  else
+    app::Console.printf("\n=== Ivy, the desk companion — firmware update %d ===\n", fw::kFirmwareUpdate);
   {
     // Why did it (re)start? A brownout means the supply sagged (weak USB cable, loud speaker).
     const esp_reset_reason_t why = esp_reset_reason();
@@ -230,6 +233,7 @@ void setup() {
   // gets a higher priority than the vision task, which only uses the time left over.
   vTaskPrioritySet(nullptr, fw::kLoopPriority);
   app::gStartupDone = true;  // update 52.1: only now may face detection take its memory
+  app::memWatchRestart("the start");  // update 53.1: MEM shows the lowest from here on
   console.setSpeaker(&speaker);
   console.setHaptics(&haptics);
   console.setDiary(&sleepDiary);
@@ -293,7 +297,7 @@ void loop() {
   app::publishHints(hints);
   core.behavior().setCameraGreetings(app::gGreetOn.load(), app::gLeaveOn.load());  // update 52.4: GREET= / LEAVE=
   console.poll(core, rtcClock, touch, store);
-  if (app::net::visitedRecently(now)) console.stayAwake(fw::kWifiAwakeMs);  // the page / telnet open
+  if (app::net::visitedRecently(now)) console.stayAwake(fw::kWifiAwakeMs);  // the page open
   // Update 45.1: Wi-Fi is off only while the chip really light-sleeps; any other time it's on.
   if (app::net::suspended() && (!hints.lightSleep || console.noSleep())) app::net::resume();
   if (app::net::restartRequested()) {  // RESTART, SERVICE or a finished update (update 45)

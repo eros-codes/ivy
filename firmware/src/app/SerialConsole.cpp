@@ -94,13 +94,13 @@ void SerialConsole::printHelp() {
   Console.println("  SAY: text               show the text on the screen for a few seconds (English; SAY: alone ends it)");
   Console.println("  SNAP                    the raw camera frame as text (tools/python/snap_decode.py makes a picture)");
   Console.println("  FACE | FACE=1 | FACE=0   face detection: what it costs / on / off (remembered; on: copies tilt and smile)");
-  Console.println("  FACEMIN=40              face detection loads only with this many KB of internal RAM free (until reset; 70 normally)");
+  Console.println("  FACEMIN=40              face detection tries to load only with this many KB of internal RAM free (until reset; 40 normally)");
   Console.println("  PERF                    what the robot's work costs right now: screen, camera, face detection, memory");
   Console.println("  FACETEST                Espressif's test picture + one camera frame through both face detectors (sit in front first)");
   Console.println("  AE=-2..2                camera exposure: darker .. brighter (until reset)");
   Console.println("  FACETHR=0.5,0.5         face detector score thresholds, stage 1 and 2 (until reset)");
   Console.println("  FACEMODEL=ESPDET / MSR  which face detector (until reset)");
-  Console.println("  MEM                     free memory (internal RAM, PSRAM)");
+  Console.println("  MEM | MEM=0             free memory (internal RAM, PSRAM) and the lowest since... / watch from now");
   Console.println("  SOUNDS                  play every sound once, with its name");
   Console.println("  LOUD=0.5                loudest sound as a share of the full swing, 0.02..1 (until reset)");
   Console.println("  SOUND=SMOOTH | CLASSIC  smooth sound / the old square wave");
@@ -300,7 +300,8 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
     Console.println("light sleep enabled");
   } else if (std::strcmp(line, "STATUS") == 0) {
     const robot::RobotStatus s = r.status();
-    Console.printf("firmware update %d; face detection %s\n", fw::kFirmwareUpdate, gFaceOn.load() ? "ON" : "off (FACE=1)");
+    Console.printf("firmware update %d.%d; face detection %s\n", fw::kFirmwareUpdate, fw::kFirmwareFix,
+                   gFaceOn.load() ? "ON" : "off (FACE=1)");
     Console.printf("%02d:%02d:%02d state=%s face=%s v=%.2f a=%.2f e=%.2f battery=%.2fV (%d/4%s) light=%.2f music=%d person=%d lids=%.2f\n",
                   s.hour, s.minute, s.second, robot::activityName(s.activity), robot::expressionName(s.expression),
                   s.valence, s.arousal, s.energy, s.batteryVolts, s.batteryBars, s.batteryCharging ? ", charging" : "",
@@ -525,6 +526,11 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
     voice::printStatus();
   } else if (std::strcmp(line, "MEM") == 0) {
     printMemory();
+    printMemoryLow();
+  } else if (std::strcmp(line, "MEM=0") == 0) {
+    memWatchRestart("MEM=0");
+    printMemory();
+    Console.println("  new watch of the lowest internal RAM: MEM in a while shows it");
   } else if (std::strcmp(line, "CAMFLIP") == 0) {
     gCamVFlip = !gCamVFlip.load();
     Console.printf("camera upside down: %d\n", gCamVFlip.load() ? 1 : 0);

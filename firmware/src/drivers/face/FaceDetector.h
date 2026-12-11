@@ -58,10 +58,14 @@ class FaceDetector {
   // Byte order of the RGB565 pixels (esp32-camera gives big-endian).
   void setLittleEndian(bool le) { littleEndian_ = le; }
   bool littleEndian() const { return littleEndian_; }
+  // Update 53.1: internal RAM each model took while loading (KB; -1 = not loaded).
+  int espdetInternalKb() const { return espdetKb_; }
+  int mnpInternalKb() const { return mnpKb_; }
 
  private:
   void* impl_ = nullptr;
   bool espdetOk_ = false, msrOk_ = false, mnpOk_ = false;
+  int espdetKb_ = -1, mnpKb_ = -1;
   float stage2_ = 0.5f;
   FaceModel model_ = FaceModel::Espdet;
   bool littleEndian_ = false;

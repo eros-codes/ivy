@@ -162,5 +162,7 @@ struct I2cLock {
 
 // Free memory (internal RAM, PSRAM) on the serial console (MEM, and once at start-up).
 void printMemory();
+void memWatchRestart(const char* why);  // update 53.1: lowest internal RAM from now on
+void printMemoryLow();                  // ... shown by MEM
 
 }  // namespace app

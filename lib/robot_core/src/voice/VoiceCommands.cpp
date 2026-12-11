@@ -228,6 +228,7 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Sorry, "sori", "SeRm"},
     {VoiceCommand::Sorry, "sowri", "SbRm"},
     {VoiceCommand::Sorry, "suri", "SwRm"},
+    {VoiceCommand::Sorry, "sari", "SaRm"},  // 53: "sari" with the a of "sad" wasn't caught (only alone: "i am sari" ~ "i am sad")
     {VoiceCommand::Sorry, "so sorry", nullptr},
     // praise (more of it is under "i love you": you are cute, good robot, good job)
     {VoiceCommand::Praise, "well done", nullptr},

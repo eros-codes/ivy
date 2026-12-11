@@ -4,6 +4,7 @@
 #include "drivers/face/FaceDetector.h"
 
 #include <Arduino.h>
+#include <esp_heap_caps.h>
 
 #include <list>
 
@@ -114,10 +115,15 @@ bool FaceDetector::begin() {
   impl_ = impl;
   // Update 52.1: ESPDet + MNP (MNP adds the 5 points ESPDet doesn't give). MSR — the other
   // detector — only if FACEMODEL=MSR asks for it: both at once took too much memory.
+  auto internal = [] { return static_cast<int>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)); };
+  int before = internal();
   impl->espdet = new Espdet(0.5f, 0.7f);  // Espressif's defaults
   espdetOk_ = impl->espdet->ok;
+  espdetKb_ = (before - internal()) / 1024;  // (update 53.1: what each one takes)
+  before = internal();
   impl->mnp = new Mnp(0.5f, 0.5f);
   mnpOk_ = impl->mnp->ok;
+  mnpKb_ = (before - internal()) / 1024;
   if (!espdetOk_) loadMsr();  // ESPDet didn't load: the other one, after all
   if (model_ == FaceModel::MsrMnp && !msrOk_) model_ = FaceModel::Espdet;
   return espdetOk_ || msrOk_;
@@ -140,6 +146,7 @@ void FaceDetector::end() {
   delete impl;
   impl_ = nullptr;
   espdetOk_ = msrOk_ = mnpOk_ = false;
+  espdetKb_ = mnpKb_ = -1;
 }
 
 void FaceDetector::setModel(FaceModel m) {

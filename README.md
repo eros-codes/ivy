@@ -153,7 +153,7 @@ Or open the root `CMakeLists.txt` in **Qt Creator** and run `robot_sim`. If Qt i
 
 The first time, PlatformIO downloads the pioarduino platform (Arduino-ESP32 3.x) by itself.
 
-**Wi-Fi:** `WIFI=name,password` connects it to your home Wi-Fi; until it is connected it creates its own network, `Ivy-setup` (default password `ivy12345`, change it with `WEBPASS=`). The robot's page: `http://ivy.local`. Wireless upload: `pio run -e esp32s3_ota -t upload`.
+**Wi-Fi:** `WIFI=name,password` connects it to your home Wi-Fi; until it is connected it creates its own network, `Ivy-setup` (default password `ivy12345`, change it with `WEBPASS=`). The robot's page: `http://ivy.local`. Wireless upload: `pio run -e esp32s3_ota -t upload` (or the Upload button with the `esp32s3_ota` env) — `ota_upload.py` sends the file to the robot's page and waits until it is back. A new firmware is on trial: if nobody reaches its page within 5 minutes, or it crashes before that, the robot goes back to the previous firmware by itself.
 
 **The clap-twice song** is not in the repository (the real song belongs to its artist). Make one from any audio file:
 ```bash

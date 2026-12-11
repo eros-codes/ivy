@@ -519,7 +519,7 @@ TEST(TheNewSentencesAllAnswer) {
 
 // ---- update 52.4
 TEST(SorryAloneAndThePleaseFormsAreSentences) {
-  const char* want[] = {"sorry", "sori", "please forgive me", "forgive me please"};
+  const char* want[] = {"sorry", "sori", "sari", "please forgive me", "forgive me please"};
   for (const char* w : want) {
     bool found = false;
     for (int i = 0; i < kVoicePhraseCount; ++i)
