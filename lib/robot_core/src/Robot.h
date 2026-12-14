@@ -173,11 +173,17 @@ class Robot {
   int soundCount_ = 0;
 
   bool head_ = false, back_ = false;
-  // update 55.1: a light hit waits a moment - a touch starting with it = a hand landing, not a hit
+  // update 55.1/55.2: a light hit or a loud sound waits a moment - a touch starting (or ending)
+  // with it = the hand, not a knock or a bang. [0] = the light hit, [1] = the loud sound.
   bool wasTouched_ = false;
-  uint32_t touchStartAt_ = 0;
-  bool hitPending_ = false;
-  Event pendingHit_{};
+  uint32_t touchChangeAt_ = 0;
+  struct Held {
+    bool on = false;
+    Event e{};
+  };
+  Held held_[2];
+  void holdEvent(Held& h, const Event& e, uint32_t now);
+  void releaseHeld(Held& h, bool touchedNow, uint32_t now, uint32_t beforeMs, uint32_t afterMs, const char* what);
   float lightLevel_ = 0.5f;
   bool lightAvail_ = false;
   bool clockKnown_ = true;

@@ -283,6 +283,10 @@ bool begin() {
     return false;
   }
   gMn->set_det_threshold(gMnData, gThreshold);
+  // Update 55.4: 265 phrases - their many small parts go to PSRAM, not internal RAM (anything
+  // under 4 KB normally goes inside; the face models load the same way, 52.1).
+  const size_t phrasesInBefore = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  heap_caps_malloc_extmem_enable(16);
   esp_mn_commands_alloc(gMn, gMnData);
   int added = 0;
   for (int i = 0; i < robot::kVoicePhraseCount; ++i) {
@@ -293,6 +297,10 @@ bool begin() {
     free(ph);
   }
   esp_mn_error_t* bad = esp_mn_commands_update();
+  heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
+  const size_t phrasesInAfter = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  Console.printf("voice: %d phrases (%d KB of internal RAM for them)\n", added,
+                 static_cast<int>((phrasesInBefore > phrasesInAfter ? phrasesInBefore - phrasesInAfter : 0) / 1024));
   if (bad)
     for (int i = 0; i < bad->num; ++i) Console.printf("voice: phrase not accepted: %s\n", bad->phrases[i]->string);
   const int chunk = gAfe->get_feed_chunksize(gAfeData);

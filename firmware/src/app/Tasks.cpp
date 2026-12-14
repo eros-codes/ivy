@@ -226,7 +226,11 @@ void analogTask(void*) {
       else Console.println("mic: voice back to normal sensitivity (VMIC=AUTO)");
     }
     if (listening && n > 0) {
-      const uint32_t mute = gMicMuteUntil.load();
+      uint32_t mute = gMicMuteUntil.load();
+      // Update 55.2: the sudden-sound and music detector deafens like the gain does (54.1) - while
+      // the speaker really plays and a second after (the body rings) - not just for the estimate.
+      const uint32_t speakerTail = speakerQuietAt + fw::kAgcOwnSoundTailMs;
+      if (speakerQuietAt != 0 && static_cast<int32_t>(speakerTail - mute) > 0) mute = speakerTail;
       const bool muted = static_cast<int32_t>(mute - now) > 0;
       if (muted) detector.muteUntil(mute);
       robot::Event ev[2];

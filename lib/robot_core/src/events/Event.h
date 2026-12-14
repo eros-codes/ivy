@@ -57,9 +57,6 @@ enum class EventType : uint8_t {
   StoodUp,       // update 46: standing again after lying on its back
   PersonTrack,   // update 51: where the followed person is, every camera frame that saw them move
                  // (dirX/dirY); no reaction, no mood - only the eyes already on them follow at once
-  // update 55: lifted off the table by hand (not thrown, not knocked), and set down again
-  PickedUp,
-  PutDown,
   Count
 };
 
@@ -112,7 +109,7 @@ inline bool isInteraction(EventType t) {
 // Positive attention = what counts as "someone cared about me" (memory).
 inline bool isPositiveAttention(EventType t) {
   return t == EventType::Tap || t == EventType::Pet || t == EventType::Tickle || t == EventType::VoiceCommand ||
-         t == EventType::VoiceClaps || t == EventType::PickedUp;  // update 55
+         t == EventType::VoiceClaps;
 }
 
 // Stimulus = anything that should make the robot "engaged".

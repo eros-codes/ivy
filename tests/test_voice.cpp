@@ -622,3 +622,40 @@ TEST(AHitWithoutATouchStillCounts) {
   b.run(400);  // (it waits ~0.25 s for a touch)
   CHECK(b.r.behavior().emotions().level(Emotion::Fear) > 0.05f);
 }
+
+// ---- update 55.2: the hand on the body is a "bang" for the microphone too -----
+TEST(ABangFromThePettingHandIsNotAScare) {
+  Bot b;
+  b.greeted();
+  b.run(3000);
+  const float fear0 = b.r.behavior().emotions().level(Emotion::Fear);
+  b.r.setTouch(true, false);  // petting...
+  b.run(800);
+  b.r.postEvent(makeEvent(EventType::LoudSound, b.now, 20.0f));  // ...the body knocks
+  b.run(1500);
+  b.r.setTouch(false, false);
+  b.r.postEvent(makeEvent(EventType::LoudSound, b.now, 20.0f));  // the hand comes off
+  b.run(1000);
+  CHECK(b.r.behavior().emotions().level(Emotion::Fear) <= fear0 + 0.01f);
+}
+
+TEST(ABangJustBeforeATouchIsTheHand) {
+  Bot b;
+  b.greeted();
+  b.run(3000);
+  const float fear0 = b.r.behavior().emotions().level(Emotion::Fear);
+  b.r.postEvent(makeEvent(EventType::LoudSound, b.now, 20.0f));
+  b.run(150);
+  b.r.setTouch(false, true);  // the back pad notices a moment later
+  b.run(1500);
+  CHECK(b.r.behavior().emotions().level(Emotion::Fear) <= fear0 + 0.01f);
+}
+
+TEST(ABangWithNobodyTouchingStillStartles) {
+  Bot b;
+  b.greeted();
+  b.run(5000);
+  b.r.postEvent(makeEvent(EventType::LoudSound, b.now, 20.0f));
+  b.run(500);
+  CHECK(b.r.behavior().emotions().level(Emotion::Fear) > 0.05f);
+}

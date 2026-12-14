@@ -296,6 +296,7 @@ void BehaviorEngine::playGreeting(const BehaviorContext& ctx) {
   morningGreetingPending_ = false;
   greetedToday_ = true;
   dirty_ = true;
+  lastArrivalHelloAt_ = ctx.now ? ctx.now : 1;  // (update 55.3: no camera hello on top of it)
   if (affection_ >= cfg::kGreetingAffection)
     react(ReactionKind::Greeting, Expression::Excited, 2500, SoundId::Trill, HapticId::Excite, ctx);
   else
@@ -309,7 +310,6 @@ bool BehaviorEngine::handleHandling(const Event& e, const BehaviorContext& ctx) 
   switch (e.type) {
     case EventType::Tossed:
     case EventType::Dropped:
-      lifted_ = false;  // (update 55) in the air now
       if (state_ == Activity::Sleep) wakeFromSleep(ctx, true, false);  // a rude awakening (the flight face first)
       else if (sleepy) enter(Activity::Idle, now);  // nobody sleeps through being thrown
       else if (state_ == Activity::Idle) enter(Activity::Engaged, now);
@@ -373,23 +373,6 @@ bool BehaviorEngine::handleHandling(const Event& e, const BehaviorContext& ctx) 
       drowsyDeadline_ = now + cfg::kBackNapDrowsyMs;
       return true;
 
-    // Update 55: picked up by hand - "0o0!"; held - curious; set down - a little relieved.
-    case EventType::PickedUp:
-      lifted_ = true;
-      if (!liftOn_) return true;
-      if (state_ == Activity::Sleep || sleepy) return true;  // asleep: a gentle lift doesn't wake it
-      if (state_ == Activity::Idle) enter(Activity::Engaged, now);
-      emo_.thrilled(0.25f);
-      if (emo_.hurtShows()) emo_.petted(now, 0.3f);  // hurt: being picked up is a little like a petting
-      react(ReactionKind::Startled, Expression::Surprised, cfg::kDurPickedUp, SoundId::Huh, HapticId::None, ctx, 0.5f);
-      return true;
-    case EventType::PutDown:
-      lifted_ = false;
-      if (!liftOn_ || state_ == Activity::Sleep || sleepy) return true;
-      if (!emo_.hurtShows())
-        react(ReactionKind::Relief, Expression::Content, cfg::kDurHappy, SoundId::Purr, HapticId::None, ctx, 0.35f);
-      return true;
-
     case EventType::StoodUp:
       if (!backNap_) return true;
       backNap_ = false;
@@ -434,6 +417,23 @@ bool BehaviorEngine::react(ReactionKind kind, Expression expr, uint32_t durMs, S
     haptic_ = hap;
     hapticPending_ = true;
   }
+  return true;
+}
+
+// Update 52.4 / 55.3: a hello — warmer the closer you two are. Only on a face after a long while
+// with none (FaceSeen), never right after another one or the morning greeting, and not while hurt.
+bool BehaviorEngine::arrivalHello(const BehaviorContext& ctx) {
+  const uint32_t now = ctx.now;
+  if (!arrivalHello_ || wantsSorry(now)) return false;
+  if (lastArrivalHelloAt_ != 0 && now - lastArrivalHelloAt_ < cfg::kArrivalHelloGapMs) return false;
+  const bool close = affection_ >= cfg::kGreetingAffection;
+  if (!react(ReactionKind::Greeting, close ? Expression::Excited : Expression::Happy,
+             close ? cfg::kDurArrivalHello + 500 : cfg::kDurArrivalHello, SoundId::Trill, HapticId::None, ctx,
+             close ? 0.6f : 0.45f))
+    return false;
+  lastArrivalHelloAt_ = now ? now : 1;
+  hopAt_ = now ? now : 1;
+  emo_.thrilled(0.3f);  // (was on every PersonAppeared)
   return true;
 }
 
@@ -757,7 +757,6 @@ void BehaviorEngine::applyMood(const Event& e, float hab, float sens) {
     case EventType::StrongShake: emo_.frightened(0.5f); break;
     case EventType::Dropped: emo_.frightened(0.8f); break;
     case EventType::LoudSound: emo_.frightened(0.25f * hab); break;
-    case EventType::PersonAppeared: emo_.thrilled(0.3f); break;
     case EventType::MusicStarted: emo_.thrilled(0.4f); break;
     case EventType::Tossed: emo_.thrilled(0.3f); break;
     case EventType::Tickle: emo_.thrilled(0.2f); break;
@@ -884,6 +883,7 @@ void BehaviorEngine::handle(const Event& e, const BehaviorContext& ctx) {
 
   if (t == EventType::FaceSeen) {
     const bool isNew = !anyFace_ || now - lastFaceAt_ > cfg::kFaceNewAfterMs;
+    const bool backAfterLong = !anyFace_ || now - lastFaceAt_ >= cfg::kArrivalHelloAwayMs;  // update 55.3
     if (isNew || e.intensity < cfg::kTooCloseResetSize) tooClose_ = false;
     rememberPerson(e, now);
     lastFaceAt_ = now;
@@ -907,6 +907,11 @@ void BehaviorEngine::handle(const Event& e, const BehaviorContext& ctx) {
     }
     if (reactions_.active() && reactions_.current().kind == ReactionKind::Lonely) reactions_.clear();
     if (morningGreetingPending_ && !greetedToday_ && isMorning(ctx)) playGreeting(ctx);
+    if (backAfterLong && !busy() && arrivalHello(ctx)) {  // update 55.3: "there you are!"
+      lookAt(personX_, personY_, now, cfg::kGazeHoldMs);
+      nextFaceGlanceAt_ = now + rng_.range(cfg::kFaceGlanceMinMs, cfg::kFaceGlanceMaxMs);
+      return;
+    }
     if (busy()) {  // eyes on the work: a newcomer gets one quick glance
       if (isNew) busyGlance(now);
     } else if (static_cast<int32_t>(gazeUntil_ - now) > 0) {
@@ -1139,19 +1144,8 @@ void BehaviorEngine::handleAwake(const Event& e, const BehaviorContext& ctx, boo
         playGreeting(ctx);
         break;
       }
-      // Update 52.4: a hello for whoever shows up — warmer the closer you two are. Not for every
-      // passer-by (one a minute at most), and not while it's hurt.
-      if (arrivalHello_ && (lastArrivalHelloAt_ == 0 || now - lastArrivalHelloAt_ >= cfg::kArrivalHelloGapMs) &&
-          !wantsSorry(now)) {
-        const bool close = affection_ >= cfg::kGreetingAffection;
-        if (react(ReactionKind::Greeting, close ? Expression::Excited : Expression::Happy,
-                  close ? cfg::kDurArrivalHello + 500 : cfg::kDurArrivalHello, SoundId::Trill, HapticId::None, ctx,
-                  close ? 0.6f : 0.45f)) {
-          lastArrivalHelloAt_ = now ? now : 1;
-          hopAt_ = now ? now : 1;
-          break;
-        }
-      }
+      // (Update 55.3: no hello for something that moved - only a look. The hello is for a face
+      // after a long while: see FaceSeen.)
       react(ReactionKind::PersonSeen, Expression::Curious,
             rng_.range(cfg::kDurCuriousMin, cfg::kDurCuriousMax), SoundId::None, HapticId::None, ctx);
       break;
@@ -1791,8 +1785,6 @@ FaceDirective BehaviorEngine::face(uint32_t now) const {
       }
       // After a long petting the happy face just stays a little longer.
       if (static_cast<int32_t>(afterglowUntil_ - now) > 0 && anyAfterglow_) base = Expression::Content;
-      // Update 55: held in a hand - curious about it.
-      if (lifted_ && liftOn_ && base == Expression::Neutral) base = Expression::Curious;
       // ...but a grudge doesn't go away with a petting: disappointed, or sulking (update 54).
       if (emo_.sulking()) base = Expression::Grumpy;
       else if (emo_.hurtShows()) base = Expression::Hurt;

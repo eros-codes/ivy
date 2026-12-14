@@ -63,7 +63,6 @@ void loadCamGreet() {
   Preferences p;
   if (!p.begin("greet", true)) return;
   gGreetOn = p.getBool("hello", true);
-  gLiftOn = p.getBool("lift", true);  // update 55
   p.end();
 }
 
@@ -87,7 +86,7 @@ void saveSmileUsualIfChanged() {
 bool saveCamGreet() {
   Preferences p;
   if (!p.begin("greet", false)) return false;
-  const bool ok = p.putBool("hello", gGreetOn.load()) > 0 && p.putBool("lift", gLiftOn.load()) > 0;
+  const bool ok = p.putBool("hello", gGreetOn.load()) > 0;
   p.end();
   return ok;
 }
@@ -165,7 +164,6 @@ std::atomic<uint32_t> gFaceTries{0};
 std::atomic<uint32_t> gFaceHits{0};
 std::atomic<bool> gFaceOn{fw::kFaceDetection};
 std::atomic<bool> gGreetOn{true};
-std::atomic<bool> gLiftOn{true};
 std::atomic<bool> gStartupDone{false};
 std::atomic<int> gFaceMinKb{fw::kFaceMinInternalKb};
 std::atomic<bool> gFaceBootLoad{false};

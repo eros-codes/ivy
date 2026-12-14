@@ -71,10 +71,10 @@ TEST(WeWonPhrasesAreThere) {
   CHECK(std::strcmp(voiceCommandName(VoiceCommand::WeWon), "we won") == 0);
   // the meal commands "time to eat" covers are gone, the rest is still there
   CHECK(commandFor("eat breakfast") == VoiceCommand::Count);
-  CHECK(commandFor("dinner time") == VoiceCommand::Count);
+  CHECK(commandFor("dinner time") == VoiceCommand::Eat);  // 55.4: back, as a way to say "time to eat"
   CHECK(commandFor("time to eat") == VoiceCommand::Eat);
   CHECK(commandFor("eat pizza") == VoiceCommand::EatPizza);
-  CHECK(kVoicePhraseCount <= 200);  // MultiNet7's limit
+  CHECK(kVoicePhraseCount <= 400);  // MultiNet7's limit (esp-sr 2.5: ESP_MN_MAX_PHRASE_NUM; it was taken for 200)
 }
 
 TEST(TheVictorySoundIsAsLongAsTheShow) {

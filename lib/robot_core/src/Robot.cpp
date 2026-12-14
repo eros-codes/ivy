@@ -170,6 +170,35 @@ void Robot::queueSound(SoundId id, float volume, float pitch) {
   if (static_cast<int32_t>(until - micMuteUntil_) > 0) micMuteUntil_ = until;
 }
 
+// Update 55.1/55.2: a light hit / loud sound waits (the strongest of a burst is kept).
+void Robot::holdEvent(Held& h, const Event& e, uint32_t now) {
+  if (!h.on || e.intensity > h.e.intensity) {
+    const uint32_t first = h.on ? h.e.t : 0;
+    h.e = e;
+    if (h.e.t == 0) h.e.t = now;
+    if (first != 0) h.e.t = first;  // the window counts from the first one
+  }
+  h.on = true;
+}
+
+// A touch with it (from beforeMs before to afterMs after): the hand - dropped. Otherwise it is
+// passed on once afterMs has gone by.
+void Robot::releaseHeld(Held& h, bool touchedNow, uint32_t now, uint32_t beforeMs, uint32_t afterMs, const char* what) {
+  if (!h.on) return;
+  const uint32_t t = h.e.t;
+  // how long after "t - beforeMs" the touch last started or ended (unsigned: an older change wraps
+  // to a huge number - safe however long the robot has been on)
+  const uint32_t sinceWindow = touchChangeAt_ - (t - beforeMs);
+  const bool hand = touchedNow || (touchChangeAt_ != 0 && sinceWindow <= beforeMs + afterMs + 500);
+  if (hand) {
+    h.on = false;
+    log("%s with a touch: the hand", what);
+  } else if (static_cast<int32_t>(now - (t + afterMs)) >= 0) {
+    h.on = false;
+    dispatch(h.e);
+  }
+}
+
 void Robot::postEvent(const Event& e) {
   if (qCount_ >= kQueue) return;  // drop when flooded
   queue_[(qHead_ + qCount_) % kQueue] = e;
@@ -360,9 +389,9 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
   }
   ui_.update(now);  // the clock / dice / coin go away by themselves
 
-  // Update 55.1: when a touch starts (a hand on the head or the back).
+  // Update 55.1/55.2: when a touch starts or ends (a hand on / off the head or the back).
   const bool touchedNow = head_ || back_;
-  if (touchedNow && !wasTouched_) touchStartAt_ = now | 1u;
+  if (touchedNow != wasTouched_) touchChangeAt_ = now | 1u;
   wasTouched_ = touchedNow;
 
   // Events posted by detectors.
@@ -370,29 +399,19 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
     const Event e = queue_[qHead_];
     qHead_ = (qHead_ + 1) % kQueue;
     --qCount_;
-    if (e.type == EventType::LightHit) {  // update 55.1: wait - maybe it's a hand landing
-      if (!hitPending_ || e.intensity > pendingHit_.intensity) pendingHit_ = e;
-      if (pendingHit_.t == 0) pendingHit_.t = now;
-      hitPending_ = true;
+    // update 55.1/55.2: wait - maybe it's a hand
+    if (e.type == EventType::LightHit) {
+      holdEvent(held_[0], e, now);
+      continue;
+    }
+    if (e.type == EventType::LoudSound) {
+      holdEvent(held_[1], e, now);
       continue;
     }
     dispatch(e);
   }
-  if (hitPending_) {
-    const uint32_t hitT = pendingHit_.t;
-    // how long after "the jolt minus kHitTouchBeforeMs" the touch started (unsigned: an older
-    // touch wraps to a huge number - safe however long the robot has been on)
-    const uint32_t touchAfterWindowStart = touchStartAt_ - (hitT - cfg::kHitTouchBeforeMs);
-    const bool handLanding =
-        touchedNow || (touchStartAt_ != 0 && touchAfterWindowStart <= cfg::kHitTouchBeforeMs + cfg::kHitTouchAfterMs + 500);
-    if (handLanding) {
-      hitPending_ = false;
-      log("a light jolt with a touch: the hand, not a hit");
-    } else if (static_cast<int32_t>(now - (hitT + cfg::kHitTouchAfterMs)) >= 0) {
-      hitPending_ = false;
-      dispatch(pendingHit_);
-    }
-  }
+  releaseHeld(held_[0], touchedNow, now, cfg::kHitTouchBeforeMs, cfg::kHitTouchAfterMs, "a light jolt");
+  releaseHeld(held_[1], touchedNow, now, cfg::kSoundTouchBeforeMs, cfg::kSoundTouchAfterMs, "a loud sound");
 
   const Activity before = behavior_.activity();
   behavior_.update(context());
@@ -525,7 +544,8 @@ PowerHints Robot::powerHints() const {
       p.micOn = false;
       p.cpuLow = true;
       p.lightSleep = !haptic_.active() && behavior_.activeReaction() == ReactionKind::None && !gestures_.busy() &&
-                     !head_ && !backPad() && !message_.active(now_) && !hitPending_;  // 55.1: a hit waiting
+                     !head_ && !backPad() && !message_.active(now_) &&
+                     !held_[0].on && !held_[1].on;  // 55.1/55.2: a hit or a bang waiting
       if (behavior_.napWatching()) {  // a light daytime nap: the camera keeps a slow watch for faces
         p.cameraOn = true;
         p.cameraFps = cfg::kCameraFpsNap;

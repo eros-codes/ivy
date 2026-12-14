@@ -200,6 +200,7 @@ BehaviorContext noonCtx(uint32_t now) {
 TEST(BehaviorCopiesTheHeadWhenIdle) {
   BehaviorEngine b;
   b.begin(0, 1);
+  b.setCameraGreetings(false);  // (update 55.3: a first face gets a hello first)
   BehaviorContext c = noonCtx(1000);
   b.handle(makeEvent(EventType::FaceSeen, c.now, 0.5f), c);
   b.handle(makeEvent(EventType::FacePose, c.now, 0.7f, -0.4f, 0.2f), c);
@@ -214,6 +215,7 @@ TEST(BehaviorCopiesTheHeadWhenIdle) {
 TEST(BehaviorSmilesBack) {
   BehaviorEngine b;
   b.begin(0, 1);
+  b.setCameraGreetings(false);  // (update 55.3: a first face gets a hello first)
   BehaviorContext c = noonCtx(1000);
   b.handle(makeEvent(EventType::FaceSeen, c.now, 0.5f), c);
   b.handle(makeEvent(EventType::Smile, c.now, 1.0f), c);

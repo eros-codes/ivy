@@ -282,24 +282,16 @@ constexpr float kMaskHitFactor = 1.5f;
 constexpr float kMaskShakeFactor = 2.5f;
 
 // ------------------------------------------------- Toss / drop (free fall) ---
-// Update 55: picked up by hand. Resting still on the table, then an upward push that lasts (a lift,
-// not a knock), then it keeps moving a little (a hand is never quite still) or tilts: picked up.
-// Set down: upright and still again for a moment.
-constexpr float kLiftStillG = 0.025f;          // |linear acceleration| below this = still
-constexpr uint32_t kLiftRestMs = 1500;         // still this long on the table before a lift counts
-constexpr float kLiftUpG = 0.06f;              // upward (along gravity) more than this...
-constexpr uint32_t kLiftUpMs = 80;             // ...for this long = a lift starting (a knock is shorter)
-constexpr float kLiftMaxG = 1.6f;              // a jolt above this during it = a knock, not a lift
-constexpr uint32_t kLiftConfirmMs = 400;       // then: not still again within this, or tilted...
-constexpr float kLiftTiltDeg = 10.0f;          // ...more than this = picked up
-constexpr uint32_t kPutDownStillMs = 1200;     // lifted, then upright and still this long = set down
-constexpr uint32_t kLiftForgetStillMs = 6000;  // still this long in any other position: forget it was lifted
-constexpr uint32_t kDurPickedUp = 1400;        // the "0o0"
 // Update 55.1: a hand landing on the head (or back) jolts the robot like a light knock. A light hit
-// from this long before a touch starts until this long after is the hand, not a hit (it waits that
-// long before it reacts to one).
+// from this long before a touch starts (or ends) until this long after is the hand, not a hit (it
+// waits that long before it reacts to one).
 constexpr uint32_t kHitTouchBeforeMs = 400;    // the touch started up to this long before the jolt...
 constexpr uint32_t kHitTouchAfterMs = 250;     // ...or starts up to this long after it
+// Update 55.2: ...and the hand on the hollow body is a "bang" for the microphone too (the fear while
+// petting was this, not the knock). A loud sound around a touch is the hand as well. Wider: the
+// back pad is read through the ADS1115, a little later.
+constexpr uint32_t kSoundTouchBeforeMs = 600;
+constexpr uint32_t kSoundTouchAfterMs = 300;
 constexpr float kFreeFallG = 0.35f;           // |a| below this = falling
 constexpr uint32_t kFreeFallMinMs = 100;      // confirm the fall after this long (vertical shaking dips are shorter)
 constexpr float kTossLaunchG = 1.6f;          // a throw starts with a push above this
@@ -693,6 +685,9 @@ constexpr float kEmoFearShow = 0.5f;
 constexpr float kEmoExciteShow = 0.7f;
 // Update 52.4: the camera's hello
 constexpr uint32_t kArrivalHelloGapMs = 60UL * 1000UL;  // a hello for someone showing up: one a minute at most
+// Update 55.3: the hello is for a face (not for anything that moves - a hand, a film, a passer-by
+// in the corner) and only after no face for this long: you, back at the desk - not every newcomer.
+constexpr uint32_t kArrivalHelloAwayMs = 20UL * 60UL * 1000UL;
 constexpr uint32_t kDurArrivalHello = 1500;
 constexpr uint32_t kDurSulk = 4000;              // insulted again while hurt
 // update 25: eating, the bath, hobbies, "look at me" by voice

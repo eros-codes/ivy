@@ -301,7 +301,6 @@ void loop() {
   }
   app::publishHints(hints);
   core.behavior().setCameraGreetings(app::gGreetOn.load());  // update 52.4: GREET=
-  core.behavior().setLiftReactions(app::gLiftOn.load());     // update 55: LIFT=
   {  // update 54: the feelings, for the web page's bars
     const robot::Emotions& emo = core.behavior().emotions();
     for (int i = 0; i < robot::kEmotionCount && i < 7; ++i)

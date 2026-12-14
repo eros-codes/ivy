@@ -226,8 +226,6 @@ class BehaviorEngine {
   // Update 52.4: someone showing up gets a hello (not every passer-by: one a minute at most). GREET=0.
   // (Its sad goodbye, LEAVE=, went in update 53.2.)
   void setCameraGreetings(bool hello) { arrivalHello_ = hello; }
-  // Update 55: reacting to being picked up / set down (LIFT=0 switches it off).
-  void setLiftReactions(bool on) { liftOn_ = on; }
   bool testMode() const { return testMode_; }
   void debugStartMeal(uint32_t now, int meal = -1);  // -1: the next meal kind in turn
   void debugStartBath(uint32_t now);
@@ -253,6 +251,7 @@ class BehaviorEngine {
   void changeAffection(float delta);
   bool handleHandling(const Event& e, const BehaviorContext& ctx);  // toss / drop / flip
   void playGreeting(const BehaviorContext& ctx);
+  bool arrivalHello(const BehaviorContext& ctx);  // update 55.3: on a face after a long while
 
   void handleAwake(const Event& e, const BehaviorContext& ctx, bool wasIdle, float hab, int recentTaps, bool wasHappy);
   void handleSleep(const Event& e, const BehaviorContext& ctx);
@@ -297,8 +296,6 @@ class BehaviorEngine {
   Mood mood_;
   Emotions emo_;  // update 54: the seven feelings (the grudge lives here now)
   float hurtSaved_ = 0.0f;  // the grudge as last marked for saving
-  bool liftOn_ = true;      // update 55
-  bool lifted_ = false;     // held in a hand right now
   Habituation hab_;
   ReactionPlayer reactions_;
   Random rng_;

@@ -216,7 +216,7 @@ TEST(AClapWhenNotListeningStillStartlesIt) {
   Bot b;
   b.run(70000);  // a quiet minute: jumpy
   b.r.postEvent(makeEvent(EventType::LoudSound, b.now, 20.0f));
-  b.run(30);
+  b.run(cfg::kSoundTouchAfterMs + 60);  // (update 55.2: it waits a moment - was it a hand?)
   CHECK(b.r.status().expression == Expression::Surprised);
 }
 

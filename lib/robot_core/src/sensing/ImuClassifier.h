@@ -50,7 +50,6 @@ class ImuClassifier {
   void evaluateShake(uint32_t t, Event* out, int maxOut, int& count);
   bool suppressed(uint32_t t) const;
   void updateFlight(float mag, uint32_t t, Event* out, int maxOut, int& count);
-  void updateLift(float ax, float ay, float az, float lin, bool mask, uint32_t t, Event* out, int maxOut, int& count);
 
   float rate_;
   int winLen_;
@@ -99,20 +98,6 @@ class ImuClassifier {
   bool anySuppress_ = false;
   uint32_t suppressUntil_ = 0;
 
-  // update 55: picked up / set down
-  enum class Lift : uint8_t { Unknown, Resting, Rising, Confirming, Lifted };
-  Lift lift_ = Lift::Unknown;
-  uint32_t stillSince_ = 0;
-  bool still_ = false;
-  float restUx_ = 0, restUy_ = 0, restUz_ = 1, restG_ = 1;  // gravity at rest (direction, size)
-  uint32_t riseSince_ = 0;
-  uint32_t confirmUntil_ = 0;
-  bool movedInConfirm_ = false;
-
- public:
-  bool lifted() const { return lift_ == Lift::Lifted; }
-
- private:
   ImuDebug dbg_;
 };
 

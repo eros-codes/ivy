@@ -62,16 +62,21 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Time, "tell me the time", nullptr},
     {VoiceCommand::Time, "show me the time", nullptr},
     {VoiceCommand::Time, "show the clock", nullptr},
+    {VoiceCommand::Time, "what is the time", nullptr},  // 55.4
+    {VoiceCommand::Time, "what time is it now", nullptr},  // 55.4
     // stop the timer
     // roll the dice
     {VoiceCommand::Dice, "roll the dice", nullptr},
     {VoiceCommand::Dice, "roll a dice", nullptr},
     {VoiceCommand::Dice, "roll dice", nullptr},
     {VoiceCommand::Dice, "throw the dice", nullptr},
+    {VoiceCommand::Dice, "roll the dice please", nullptr},  // 55.4
     // flip a coin
     {VoiceCommand::Coin, "flip a coin", nullptr},
     {VoiceCommand::Coin, "toss a coin", nullptr},
     {VoiceCommand::Coin, "heads or tails", nullptr},
+    {VoiceCommand::Coin, "flip the coin", nullptr},  // 55.4
+    {VoiceCommand::Coin, "toss the coin", nullptr},  // 55.4
     // dance
     {VoiceCommand::Dance, "dance", nullptr},
     {VoiceCommand::Dance, "lets dance", nullptr},
@@ -85,11 +90,17 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Dance, "duns", "DcNS"},  // (update 26)
     {VoiceCommand::Dance, "lets duns", "LfTS DcNS"},
     {VoiceCommand::Dance, "dants", "DaNTS"},
+    {VoiceCommand::Dance, "show me your moves", nullptr},  // 55.4
+    {VoiceCommand::Dance, "can you dance", nullptr},  // 55.4
+    {VoiceCommand::Dance, "time to dance", nullptr},  // 55.4
     // go to sleep
     {VoiceCommand::Sleep, "go to sleep", nullptr},
     {VoiceCommand::Sleep, "time to sleep", nullptr},
     {VoiceCommand::Sleep, "good night", nullptr},
     {VoiceCommand::Sleep, "go to bed", nullptr},
+    {VoiceCommand::Sleep, "sleep now", nullptr},  // 55.4
+    {VoiceCommand::Sleep, "sweet dreams", nullptr},  // 55.4
+    {VoiceCommand::Sleep, "night night", nullptr},  // 55.4
     // ("take a nap" went in update 25: one word away from "take a bath")
     // i love you
     {VoiceCommand::Love, "i love you", nullptr},
@@ -97,6 +108,12 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Love, "you are cute", nullptr},
     {VoiceCommand::Love, "good robot", nullptr},
     {VoiceCommand::Love, "good job", nullptr},
+    {VoiceCommand::Love, "i love you so much", nullptr},  // 55.4
+    {VoiceCommand::Love, "love you", nullptr},  // 55.4
+    {VoiceCommand::Love, "you are my friend", nullptr},  // 55.4
+    {VoiceCommand::Love, "you are my best friend", nullptr},  // 55.4
+    {VoiceCommand::Love, "i missed you", nullptr},  // 55.4
+    {VoiceCommand::Love, "you are so cute", nullptr},  // 55.4
     // hello
     {VoiceCommand::Hello, "hello", nullptr},
     {VoiceCommand::Hello, "hi", nullptr},
@@ -110,12 +127,19 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Hello, "heh lo", "hfLb"},
     {VoiceCommand::Hello, "hah lo", "hnLb"},
     {VoiceCommand::Hello, "heh lo robot", "hfLb RbBnT"},
+    {VoiceCommand::Hello, "good afternoon", nullptr},  // 55.4
+    {VoiceCommand::Hello, "good evening", nullptr},  // 55.4
+    {VoiceCommand::Hello, "hello my friend", nullptr},  // 55.4
     // how are you
     {VoiceCommand::HowAreYou, "how are you", nullptr},
     {VoiceCommand::HowAreYou, "how are you doing", nullptr},
     {VoiceCommand::HowAreYou, "how do you feel", nullptr},
     {VoiceCommand::HowAreYou, "are you okay", nullptr},
     {VoiceCommand::HowAreYou, "whats up", nullptr},
+    {VoiceCommand::HowAreYou, "how is it going", nullptr},  // 55.4
+    {VoiceCommand::HowAreYou, "how are you feeling", nullptr},  // 55.4
+    {VoiceCommand::HowAreYou, "are you happy", nullptr},  // 55.4
+    {VoiceCommand::HowAreYou, "how was your day", nullptr},  // 55.4
     // ---- update 25 ----
     // eating: the meal it's time for ("eat" alone is too short to be heard reliably)
     {VoiceCommand::Eat, "time to eat", nullptr},
@@ -123,6 +147,9 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Eat, "are you hungry", nullptr},
     {VoiceCommand::Eat, "eat something", nullptr},
     {VoiceCommand::Eat, "eat your food", nullptr},
+    {VoiceCommand::Eat, "breakfast time", nullptr},  // 55.4
+    {VoiceCommand::Eat, "lunch time", nullptr},  // 55.4
+    {VoiceCommand::Eat, "dinner time", nullptr},  // 55.4
     // one dish
     {VoiceCommand::EatToast, "eat toast", nullptr},
     {VoiceCommand::EatToast, "eat some toast", nullptr},
@@ -151,25 +178,38 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Bath, "have a bath", nullptr},
     {VoiceCommand::Bath, "bath time", nullptr},
     {VoiceCommand::Bath, "go take a bath", nullptr},
+    {VoiceCommand::Bath, "take a shower", nullptr},  // 55.4
+    {VoiceCommand::Bath, "wash yourself", nullptr},  // 55.4
     // its hobbies
     {VoiceCommand::Read, "read a book", nullptr},
     {VoiceCommand::Read, "read the book", nullptr},
     {VoiceCommand::Read, "go read a book", nullptr},
     {VoiceCommand::Read, "reading time", nullptr},
+    {VoiceCommand::Read, "read a story", nullptr},  // 55.4
     {VoiceCommand::Tea, "drink some tea", nullptr},
     {VoiceCommand::Tea, "drink tea", nullptr},
     {VoiceCommand::Tea, "have some tea", nullptr},
     {VoiceCommand::Tea, "tea time", nullptr},
+    {VoiceCommand::Tea, "have a cup of tea", nullptr},  // 55.4
+    {VoiceCommand::Tea, "drink your tea", nullptr},  // 55.4
     {VoiceCommand::Code, "start coding", nullptr},
     {VoiceCommand::Code, "write some code", nullptr},
     {VoiceCommand::Code, "go code", nullptr},
     {VoiceCommand::Code, "coding time", nullptr},
+    {VoiceCommand::Code, "lets code", nullptr},  // 55.4
+    {VoiceCommand::Code, "do some coding", nullptr},  // 55.4
     {VoiceCommand::Draw, "draw something", nullptr},
     {VoiceCommand::Draw, "draw a picture", nullptr},
     {VoiceCommand::Draw, "start drawing", nullptr},
+    {VoiceCommand::Draw, "draw for me", nullptr},  // 55.4
+    {VoiceCommand::Draw, "lets draw", nullptr},  // 55.4
+    {VoiceCommand::Draw, "draw me a picture", nullptr},  // 55.4
     {VoiceCommand::DrawHouse, "draw a house", nullptr},
+    {VoiceCommand::DrawHouse, "draw a home", nullptr},  // 55.4
     {VoiceCommand::DrawCat, "draw a cat", nullptr},
+    {VoiceCommand::DrawCat, "draw a kitty", nullptr},  // 55.4
     {VoiceCommand::DrawFlower, "draw a flower", nullptr},
+    {VoiceCommand::DrawFlower, "draw a rose", nullptr},  // 55.4
     {VoiceCommand::DrawSun, "draw the sun", nullptr},
     {VoiceCommand::DrawSun, "draw a sun", nullptr},
     {VoiceCommand::DrawHeart, "draw a heart", nullptr},
@@ -181,6 +221,8 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::LookAtMe, "look at me", nullptr},
     {VoiceCommand::LookAtMe, "look here", nullptr},
     {VoiceCommand::LookAtMe, "eyes on me", nullptr},
+    {VoiceCommand::LookAtMe, "look this way", nullptr},  // 55.4
+    {VoiceCommand::LookAtMe, "over here", nullptr},  // 55.4
     // ---- update 52.3: talking to it. Two words at least: one short word is too easily heard
     // in anything ("fuck" alone, "no", "stop" are not here on purpose; "sorry" alone came in 52.4). "ivy" only
     // in "bye ivy": its name at the end of a phrase may wake it up again.
@@ -202,6 +244,13 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Insult, "you are useless", nullptr},
     {VoiceCommand::Insult, "you suck", nullptr},
     {VoiceCommand::Insult, "go away", nullptr},
+    {VoiceCommand::Insult, "you are annoying", nullptr},  // 55.4
+    {VoiceCommand::Insult, "you are an idiot", nullptr},  // 55.4
+    {VoiceCommand::Insult, "you idiot", nullptr},  // 55.4
+    {VoiceCommand::Insult, "leave me alone", nullptr},  // 55.4
+    {VoiceCommand::Insult, "you are boring", nullptr},  // 55.4
+    {VoiceCommand::Insult, "i dont love you", nullptr},  // 55.4
+    {VoiceCommand::Insult, "go to hell", nullptr},  // 55.4
     // sorry
     {VoiceCommand::Sorry, "i am sorry", nullptr},
     {VoiceCommand::Sorry, "im sorry", nullptr},
@@ -233,6 +282,9 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Sorry, "em sorry", "fM SnRm"},
     {VoiceCommand::Sorry, "sari", "SaRm"},  // 53: "sari" with the a of "sad" wasn't caught (only alone: "i am sari" ~ "i am sad")
     {VoiceCommand::Sorry, "so sorry", nullptr},
+    {VoiceCommand::Sorry, "my bad", nullptr},  // 55.4
+    {VoiceCommand::Sorry, "i am really sorry", nullptr},  // 55.4
+    {VoiceCommand::Sorry, "i didnt mean it", nullptr},  // 55.4
     // praise (more of it is under "i love you": you are cute, good robot, good job)
     {VoiceCommand::Praise, "well done", nullptr},
     {VoiceCommand::Praise, "nice job", nullptr},
@@ -246,31 +298,64 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Praise, "vel done", "VfL DcN"},
     {VoiceCommand::Praise, "very good", nullptr},
     {VoiceCommand::Praise, "veri good", "VfRm GwD"},
+    {VoiceCommand::Praise, "you are amazing", nullptr},  // 55.4
+    {VoiceCommand::Praise, "you are awesome", nullptr},  // 55.4
+    {VoiceCommand::Praise, "thats amazing", nullptr},  // 55.4
+    {VoiceCommand::Praise, "thats awesome", nullptr},  // 55.4
+    {VoiceCommand::Praise, "you are a genius", nullptr},  // 55.4
+    {VoiceCommand::Praise, "you are so smart", nullptr},  // 55.4
+    {VoiceCommand::Praise, "i am proud of you", nullptr},  // 55.4
+    {VoiceCommand::Praise, "good work", nullptr},  // 55.4
+    {VoiceCommand::Praise, "nice work", nullptr},  // 55.4
+    {VoiceCommand::Praise, "excellent work", nullptr},  // 55.4
+    {VoiceCommand::Praise, "you did great", nullptr},  // 55.4
     // a kiss
     {VoiceCommand::Kiss, "give me a kiss", nullptr},
     {VoiceCommand::Kiss, "kiss me", nullptr},
     {VoiceCommand::Kiss, "send me a kiss", nullptr},
+    {VoiceCommand::Kiss, "blow me a kiss", nullptr},  // 55.4
+    {VoiceCommand::Kiss, "give me a kiss please", nullptr},  // 55.4
+    {VoiceCommand::Kiss, "can i have a kiss", nullptr},  // 55.4
     // do you love me
     {VoiceCommand::AskLove, "do you love me", nullptr},
     {VoiceCommand::AskLove, "do you like me", nullptr},
+    {VoiceCommand::AskLove, "do you miss me", nullptr},  // 55.4
+    {VoiceCommand::AskLove, "are we friends", nullptr},  // 55.4
+    {VoiceCommand::AskLove, "am i your friend", nullptr},  // 55.4
+    {VoiceCommand::AskLove, "do you care about me", nullptr},  // 55.4
     // bye
     {VoiceCommand::Bye, "bye ivy", nullptr},
     {VoiceCommand::Bye, "goodbye", nullptr},
     {VoiceCommand::Bye, "bye bye", nullptr},
     {VoiceCommand::Bye, "see you later", nullptr},
+    {VoiceCommand::Bye, "see you", nullptr},  // 55.4
+    {VoiceCommand::Bye, "see you tomorrow", nullptr},  // 55.4
+    {VoiceCommand::Bye, "i have to go", nullptr},  // 55.4
+    {VoiceCommand::Bye, "i am leaving", nullptr},  // 55.4
     // thank you
     {VoiceCommand::Thanks, "thank you", nullptr},
     {VoiceCommand::Thanks, "thanks a lot", nullptr},
+    {VoiceCommand::Thanks, "thanks", nullptr},  // 55.4
+    {VoiceCommand::Thanks, "thank you so much", nullptr},  // 55.4
+    {VoiceCommand::Thanks, "thank you very much", nullptr},  // 55.4
+    {VoiceCommand::Thanks, "merci", "MfRSm"},  // 55.4: "mersi", as it is said here
     // I am sad
     {VoiceCommand::ImSad, "i am sad", nullptr},
     {VoiceCommand::ImSad, "im sad", nullptr},
     {VoiceCommand::ImSad, "i feel sad", nullptr},
+    {VoiceCommand::ImSad, "i feel bad", nullptr},  // 55.4
+    {VoiceCommand::ImSad, "i am upset", nullptr},  // 55.4
+    {VoiceCommand::ImSad, "i had a bad day", nullptr},  // 55.4
+    {VoiceCommand::ImSad, "i am not okay", nullptr},  // 55.4
+    {VoiceCommand::ImSad, "i am lonely", nullptr},  // 55.4
     // update 52.3: the victory show
     {VoiceCommand::WeWon, "we won", nullptr},
     {VoiceCommand::WeWon, "we did it", nullptr},
     {VoiceCommand::WeWon, "you won", nullptr},
     {VoiceCommand::WeWon, "i won", nullptr},
     {VoiceCommand::WeWon, "we are the winners", nullptr},
+    {VoiceCommand::WeWon, "we are the champions", nullptr},  // 55.4
+    {VoiceCommand::WeWon, "yes we won", nullptr},  // 55.4
 };
 
 const int kVoicePhraseCount = static_cast<int>(sizeof(kVoicePhrases) / sizeof(kVoicePhrases[0]));

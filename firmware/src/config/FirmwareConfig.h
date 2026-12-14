@@ -11,7 +11,7 @@ namespace fw {
 // The firmware's update number: the boot banner and STATUS show it (update 51: it said 48 for
 // three updates - now it lives here, next to everything else that changes with an update).
 constexpr int kFirmwareUpdate = 55;
-constexpr int kFirmwareFix = 1;  // 55: picked up / set down; 55.1: a hand landing is not a hit (0 = none)
+constexpr int kFirmwareFix = 4;  // 55.1/55.2: the hand is not a knock or a bang, no gentle lift; 55.3: hello = a face after 20 min; 55.4: 265 phrases (0 = none)
 // Update 54.1: the automatic microphone gain ignores the robot's own sounds (and the vibration
 // motor) - while they play and this long after (echo); it only learns the room.
 constexpr uint32_t kAgcOwnSoundTailMs = 1000;

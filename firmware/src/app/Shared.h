@@ -86,8 +86,6 @@ void loadFaceOn();   // from the flash (a task with its stack in internal RAM)
 bool saveFaceOn();
 // Update 52.4: the camera's hello for whoever shows up (GREET=1/0) - on unless switched off (remembered).
 extern std::atomic<bool> gGreetOn;
-// Update 55: reacting to being picked up / set down (LIFT=1/0, remembered with GREET).
-extern std::atomic<bool> gLiftOn;
 void loadCamGreet();
 // Update 53.2: the usual mouth width (copying the face) - remembered across restarts. Loaded and
 // saved from internal-stack tasks only (the camera task's stack is in PSRAM).
