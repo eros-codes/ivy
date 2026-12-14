@@ -380,7 +380,11 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
   }
   if (hitPending_) {
     const uint32_t hitT = pendingHit_.t;
-    const bool handLanding = touchedNow || (touchStartAt_ != 0 && static_cast<int32_t>(touchStartAt_ - (hitT - cfg::kHitTouchBeforeMs)) >= 0);
+    // how long after "the jolt minus kHitTouchBeforeMs" the touch started (unsigned: an older
+    // touch wraps to a huge number - safe however long the robot has been on)
+    const uint32_t touchAfterWindowStart = touchStartAt_ - (hitT - cfg::kHitTouchBeforeMs);
+    const bool handLanding =
+        touchedNow || (touchStartAt_ != 0 && touchAfterWindowStart <= cfg::kHitTouchBeforeMs + cfg::kHitTouchAfterMs + 500);
     if (handLanding) {
       hitPending_ = false;
       log("a light jolt with a touch: the hand, not a hit");
@@ -521,7 +525,7 @@ PowerHints Robot::powerHints() const {
       p.micOn = false;
       p.cpuLow = true;
       p.lightSleep = !haptic_.active() && behavior_.activeReaction() == ReactionKind::None && !gestures_.busy() &&
-                     !head_ && !backPad() && !message_.active(now_);
+                     !head_ && !backPad() && !message_.active(now_) && !hitPending_;  // 55.1: a hit waiting
       if (behavior_.napWatching()) {  // a light daytime nap: the camera keeps a slow watch for faces
         p.cameraOn = true;
         p.cameraFps = cfg::kCameraFpsNap;
