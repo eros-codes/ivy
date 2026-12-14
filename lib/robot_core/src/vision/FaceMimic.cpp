@@ -28,14 +28,24 @@ float median3(const float* h, int n) {
 }
 }  // namespace
 
-void FaceMimic::reset() { *this = FaceMimic(); }
+void FaceMimic::reset() {
+  const float keep = remembered_;
+  *this = FaceMimic();
+  remembered_ = keep;
+}
+
+void FaceMimic::startPerson(uint32_t now) {
+  reset();
+  firstAt_ = now;
+  if (remembered_ > 0.0f) smileBase_ = remembered_;  // 53.2: a smile on arrival is seen too
+}
 
 int FaceMimic::onFace(const FaceObs& f, uint32_t now, Event* out, int maxOut) {
   if (!f.marks) return 0;
   int count = 0;
   if (!any_ || now - lastAt_ > cfg::kMimicNewPersonMs) {  // someone (new): learn their usual face again
     if (smiling_ && count < maxOut) out[count++] = makeEvent(EventType::Smile, now, 0.0f);
-    reset();
+    startPerson(now);
   }
   any_ = true;
   lastAt_ = now;
@@ -66,6 +76,8 @@ int FaceMimic::onFace(const FaceObs& f, uint32_t now, Event* out, int maxOut) {
   const float smileRaw = std::sqrt(mdx * mdx + mdy * mdy) / eyeDist;
   const bool frontal = std::fabs(yawRaw) < cfg::kMimicFrontalYaw && std::fabs(rollDeg) < cfg::kMimicFrontalRollDeg;
   ++samples_;
+  // 53.2: warmed up by time (the detector's pace varies: ~1 face a second with face detection squeezed)
+  const bool warm = samples_ >= 2 && now - firstAt_ >= cfg::kMimicWarmupMs;
 
   // up / down, against this person's usual (learned while facing the robot)
   float pitchOff = 0.0f;
@@ -78,7 +90,7 @@ int FaceMimic::onFace(const FaceObs& f, uint32_t now, Event* out, int maxOut) {
 
   pose_.roll = shaped(rollDeg, cfg::kMimicRollDeadDeg, cfg::kMimicRollMaxDeg);
   pose_.yaw = shaped(yawRaw, cfg::kMimicYawDead, cfg::kMimicYawMax);
-  pose_.pitch = samples_ >= cfg::kMimicWarmup ? shaped(pitchOff, cfg::kMimicPitchDead, cfg::kMimicPitchMax) : 0.0f;
+  pose_.pitch = warm ? shaped(pitchOff, cfg::kMimicPitchDead, cfg::kMimicPitchMax) : 0.0f;
 
   // smile: the median of the last three (one bad point doesn't make a smile)
   if (frontal) {
@@ -86,26 +98,33 @@ int FaceMimic::onFace(const FaceObs& f, uint32_t now, Event* out, int maxOut) {
     ++smileN_;
     const float m = median3(smileHist_, smileN_ < 3 ? smileN_ : 3);
     smileNow_ = m;
-    if (smileN_ == 1) smileBase_ = m;
+    const bool known = remembered_ > 0.0f;
+    if (smileN_ == 1 && !known) smileBase_ = m;
     else if (m < smileBase_) smileBase_ += cfg::kSmileLearnDown * (m - smileBase_);
     else if (!smiling_) smileBase_ += cfg::kSmileLearnUp * (m - smileBase_);
-    if (samples_ >= cfg::kMimicWarmup && smileBase_ > 1e-3f) {
+    // Judged once the usual mouth is known: remembered (53.2), or learned for a moment. Two faces at
+    // least - the median of two is already proof against one bad point.
+    if ((known || warm) && smileN_ >= 2 && smileBase_ > 1e-3f) {
       if (!smiling_) {
-        onCount_ = m > smileBase_ * cfg::kSmileOn ? onCount_ + 1 : 0;
-        if (onCount_ >= 2) {
+        if (m > smileBase_ * cfg::kSmileOn) {  // 53.2: one (median) face is enough, was two in a row
           smiling_ = true;
+          smileSince_ = now;
           offCount_ = 0;
           if (count < maxOut) out[count++] = makeEvent(EventType::Smile, now, 1.0f);
         }
       } else {
         offCount_ = m < smileBase_ * cfg::kSmileOff ? offCount_ + 1 : 0;
-        if (offCount_ >= 2) {
+        // A "smile" that never ends is their usual face (or a wrong memory): learn it instead.
+        const bool stuck = now - smileSince_ >= cfg::kSmileMaxMs;
+        if (stuck) smileBase_ = m;
+        if (offCount_ >= 2 || stuck) {
           smiling_ = false;
           onCount_ = 0;
           if (count < maxOut) out[count++] = makeEvent(EventType::Smile, now, 0.0f);
         }
       }
     }
+    if (warm && !smiling_) remembered_ = smileBase_;  // what the next face starts from
   }
   if (count < maxOut) out[count++] = makeEvent(EventType::FacePose, now, pose_.roll, pose_.yaw, pose_.pitch);
   return count;

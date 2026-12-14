@@ -262,7 +262,9 @@ TEST(RepeatedHitsMakeAngerLast) {
   CHECK(b.face(c.now).expr != Expression::Angry);  // one hit: brief anger only
   send(b, c, EventType::StrongHit, 4.0f);
   runFor(b, c, 3000, 100);
-  CHECK(b.face(c.now).expr == Expression::Angry);  // second hit: anger lingers (mood)
+  // second hit: it lingers - update 54: as hurt, never as anger
+  CHECK(b.face(c.now).expr != Expression::Angry);
+  CHECK(b.emotions().hurtShows());
   for (int i = 0; i < 3; ++i) send(b, c, EventType::Pet);
   runFor(b, c, 2000, 100);
   CHECK(b.mood().valence > -0.4f);  // petting melts it

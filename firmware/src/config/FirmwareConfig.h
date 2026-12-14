@@ -10,8 +10,11 @@ namespace fw {
 
 // The firmware's update number: the boot banner and STATUS show it (update 51: it said 48 for
 // three updates - now it lives here, next to everything else that changes with an update).
-constexpr int kFirmwareUpdate = 53;
-constexpr int kFirmwareFix = 1;  // 53.1: face detection loads squeezed (0 = none: shown as just "53")
+constexpr int kFirmwareUpdate = 55;
+constexpr int kFirmwareFix = 1;  // 55: picked up / set down; 55.1: a hand landing is not a hit (0 = none)
+// Update 54.1: the automatic microphone gain ignores the robot's own sounds (and the vibration
+// motor) - while they play and this long after (echo); it only learns the room.
+constexpr uint32_t kAgcOwnSoundTailMs = 1000;
 
 // ------------------------------------------------------- Wi-Fi (update 45) ---
 // The robot joins the home Wi-Fi (WIFI=name,password on the serial line or the web page) and
@@ -32,7 +35,8 @@ constexpr size_t kLogCopyBytes = 32768;            // how much log the web page 
 // Update 53: Wi-Fi on ESP-IDF itself (no Arduino WiFi / WebServer / ArduinoOTA / mDNS / telnet).
 // The page's server runs the Wi-Fi housekeeping too - one task instead of four.
 constexpr uint32_t kStackHttp = 5120;              // internal RAM: an update writes the flash from this task
-constexpr int kWifiStaticRxBuffers = 4;            // fixed receive buffers (internal RAM, 1.6 KB each; the standard is 8)
+constexpr int kWifiStaticRxBuffers = 2;            // fixed receive buffers (internal RAM, 1.6 KB each; the standard is 8; 53.1: 4 -> 2)
+constexpr bool kWifiAmpduRx = false;               // 53.1: no receive aggregation (its reorder buffers); a little slower uploads
 constexpr bool kWifiWpa3 = false;                  // WPA3-only routers need true (+2.5 KB for the Wi-Fi task)
 constexpr uint32_t kWifiTaskStack = 4096;          // the Wi-Fi driver's task without WPA3 (6.5 KB with it)
 // A new firmware is on trial until its page (or the uploader) is reached over Wi-Fi; nobody in this
@@ -170,10 +174,13 @@ constexpr int kFaceEveryNFrames = 3;          // with face detection on: on ever
 // than kFaceKeepInternalKb is left afterwards (update 52: loaded first, they left the voice none).
 // Update 53.1: they load "squeezed" (see Tasks.cpp), so they need far less than the 42 KB measured
 // the normal way: 40 to try. If squeezed fails, the normal way needs Keep + NormalCost.
-constexpr int kFaceMinInternalKb = 40;
-constexpr int kFaceKeepInternalKb = 30;
-constexpr int kFaceSqueezeLeaveKb = 16;  // internal RAM left for the rest during the 0.6 s of loading
-constexpr int kFaceNormalCostKb = 44;    // what loading took the normal way (update 53: 42 KB)
+// Update 53.3: the face models load once, at the start, before the voice and Wi-Fi - "squeezed"
+// (everything but kFaceSqueezeLeaveKb of the internal RAM held while they load, so ESP-DL puts
+// in PSRAM all it can: 15 KB internal instead of 42, and as fast - update 53.2 measured both).
+// Loading them later, with the voice and Wi-Fi running, once left them too little and crashed.
+constexpr int kFaceSqueezeLeaveKb = 16;
+constexpr int kFaceMaxCostKb = 24;       // took more internal RAM than this: given back (the voice and Wi-Fi come next)
+constexpr int kFaceMinInternalKb = 70;   // FACEMODEL=MSR loads (at runtime, the normal way) only with this much free
 // Which face detector (update 18): ESPDet-Pico (one stage, more accurate, also finds faces that
 // are very close / cut off at the edge; ~130-200 ms) or MsrMnp (the one before, ~45-65 ms).
 // If the chosen one doesn't load, the other one is used. Serial FACEMODEL=ESPDET / MSR to try.

@@ -612,9 +612,13 @@ esp_err_t pageStatus(httpd_req_t* req) {
   char up[24], ip[16];
   std::snprintf(up, sizeof(up), "%luh%02lum", static_cast<unsigned long>(s / 3600), static_cast<unsigned long>(s / 60 % 60));
   const bool sta = gStaUp.load();
-  char json[220];
-  std::snprintf(json, sizeof(json), "{\"net\":\"%s\",\"ip\":\"%s\",\"rssi\":%d,\"ram\":%u,\"up\":\"%s\",\"fw\":%d,\"fix\":%d}", modeName(),
-                ipText(sta ? ipOf(staIf) : ipOf(apIf), ip), sta ? rssi() : 0, internalKb(), up, fw::kFirmwareUpdate, fw::kFirmwareFix);
+  char json[300];
+  std::snprintf(json, sizeof(json),
+                "{\"net\":\"%s\",\"ip\":\"%s\",\"rssi\":%d,\"ram\":%u,\"up\":\"%s\",\"fw\":%d,\"fix\":%d,"
+                "\"emo\":[%u,%u,%u,%u,%u,%u,%u],\"scar\":%u}",  // update 54: the feelings' bars
+                modeName(), ipText(sta ? ipOf(staIf) : ipOf(apIf), ip), sta ? rssi() : 0, internalKb(), up,
+                fw::kFirmwareUpdate, fw::kFirmwareFix, gEmo[0].load(), gEmo[1].load(), gEmo[2].load(), gEmo[3].load(),
+                gEmo[4].load(), gEmo[5].load(), gEmo[6].load(), gEmoScar.load());
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   httpd_resp_set_type(req, "application/json");
   return httpd_resp_sendstr(req, json);
@@ -762,6 +766,8 @@ esp_err_t pageUpdate(httpd_req_t* req) {
   }
   Console.printf("update: %u KB written - restarting with the new firmware (on trial until its page is reached)\n",
                  static_cast<unsigned>(written / 1024));
+  Console.printf("update: page server stack never used during it: %u bytes (of %u)\n",  // 53.2: to size it
+                 static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)), static_cast<unsigned>(fw::kStackHttp));
   sendText(req, "200 OK", "Done - the robot restarts with the new firmware (about 15 s).");
   gRestart = true;
   return ESP_OK;
@@ -881,6 +887,7 @@ bool startDriver() {
   // without WPA3 its task needs a much smaller stack (WPA2 routers - nearly all - are unaffected).
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
   cfg.static_rx_buf_num = fw::kWifiStaticRxBuffers;
+  if (!fw::kWifiAmpduRx) cfg.ampdu_rx_enable = 0;  // (53.1)
   if (cfg.rx_ba_win > 2 * fw::kWifiStaticRxBuffers) cfg.rx_ba_win = 2 * fw::kWifiStaticRxBuffers;
   cfg.nvs_enable = false;  // the names live in our own "wifi" namespace
   // (only where this framework lets the task stack be set: without that, WPA3 off saves nothing)
@@ -902,7 +909,8 @@ bool startDriver() {
     def.nvs_enable = false;
     if (esp_wifi_init(&def) != ESP_OK) return false;
   }
-  Console.printf("wifi: driver with %d fixed receive buffers, %s\n", static_cast<int>(cfg.static_rx_buf_num),
+  Console.printf("wifi: driver with %d fixed receive buffers, aggregation %s, %s\n", static_cast<int>(cfg.static_rx_buf_num),
+                 cfg.ampdu_rx_enable ? "on" : "off",
                  small ? "small task (no WPA3)" : "standard task (this framework can't make it smaller)");
   esp_wifi_set_storage(WIFI_STORAGE_RAM);
   esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, onWifiEvent, nullptr, nullptr);

@@ -212,8 +212,13 @@ void setup() {
   if (serviceStart) app::Console.println("SERVICE START: no voice commands this time - Wi-Fi + updates (RESTART: normal)");
   // Update 45.4: Wi-Fi's share of the internal RAM put aside first - the recogniser would take it all.
   // Update 45.5: only after the camera has its DMA buffer (it needs one big piece; up to 3 s).
+  // Update 53.3: the face models first, while nothing else wants the internal RAM (squeezed, they
+  // take ~15 KB). The camera task loads them; this waits (they take ~0.6 s).
+  for (int i = 0; i < 60 && !camera.running(); ++i) delay(50);
+  app::gFaceBootLoad = true;
+  for (int i = 0; i < 100 && !app::gFaceBootDone.load(); ++i) delay(50);
+  if (!app::gFaceBootDone.load()) app::Console.println("face detection: the camera task didn't answer in 5 s - going on without it");
   if (fw::kWifi && fw::kVoiceCommands && analog.hasMic() && !serviceStart) {
-    for (int i = 0; i < 60 && !camera.running(); ++i) delay(50);
     app::net::reserveMemory();
   }
   // Voice commands (update 24): after the camera task has taken its memory.
@@ -232,7 +237,7 @@ void setup() {
   // The face on the screen comes first: this loop (robot + display, same core as the camera)
   // gets a higher priority than the vision task, which only uses the time left over.
   vTaskPrioritySet(nullptr, fw::kLoopPriority);
-  app::gStartupDone = true;  // update 52.1: only now may face detection take its memory
+  app::gStartupDone = true;  // update 52.1 (53.3: face detection loads before the voice now)
   app::memWatchRestart("the start");  // update 53.1: MEM shows the lowest from here on
   console.setSpeaker(&speaker);
   console.setHaptics(&haptics);
@@ -295,7 +300,14 @@ void loop() {
     hints.deepSleep = false;
   }
   app::publishHints(hints);
-  core.behavior().setCameraGreetings(app::gGreetOn.load(), app::gLeaveOn.load());  // update 52.4: GREET= / LEAVE=
+  core.behavior().setCameraGreetings(app::gGreetOn.load());  // update 52.4: GREET=
+  core.behavior().setLiftReactions(app::gLiftOn.load());     // update 55: LIFT=
+  {  // update 54: the feelings, for the web page's bars
+    const robot::Emotions& emo = core.behavior().emotions();
+    for (int i = 0; i < robot::kEmotionCount && i < 7; ++i)
+      app::gEmo[i] = static_cast<uint8_t>(emo.level(static_cast<robot::Emotion>(i)) * 100.0f + 0.5f);
+    app::gEmoScar = static_cast<uint8_t>(emo.scar() * 100.0f + 0.5f);
+  }
   console.poll(core, rtcClock, touch, store);
   if (app::net::visitedRecently(now)) console.stayAwake(fw::kWifiAwakeMs);  // the page open
   // Update 45.1: Wi-Fi is off only while the chip really light-sleeps; any other time it's on.
@@ -313,6 +325,11 @@ void loop() {
   if (core.stateDirty() && (now - lastSave >= robot::cfg::kPersistMinIntervalMs || hints.lightSleep || hints.deepSleep ||
                             (core.saveSoon() && now - lastSave >= fw::kSaveSoonMs)))
     saveMemory();
+  static uint32_t smileSaveAt = 0;  // update 53.2: the usual mouth width, every 10 min if it changed
+  if (now - smileSaveAt >= robot::cfg::kPersistMinIntervalMs) {
+    smileSaveAt = now;
+    app::saveSmileUsualIfChanged();
+  }
 
   // Deep sleep only with a real battery measurement (never because of a floating pin).
   if (hints.deepSleep && analog.hasBattery()) {

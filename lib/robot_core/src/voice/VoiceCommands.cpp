@@ -228,6 +228,9 @@ const VoicePhrase kVoicePhrases[] = {
     {VoiceCommand::Sorry, "sori", "SeRm"},
     {VoiceCommand::Sorry, "sowri", "SbRm"},
     {VoiceCommand::Sorry, "suri", "SwRm"},
+    // 54.1: the Persian "saari" was heard as "i fMM SnRm" ("I em sorry") - exactly that, and without the "I"
+    {VoiceCommand::Sorry, "i em sorry", "i fM SnRm"},
+    {VoiceCommand::Sorry, "em sorry", "fM SnRm"},
     {VoiceCommand::Sorry, "sari", "SaRm"},  // 53: "sari" with the a of "sad" wasn't caught (only alone: "i am sari" ~ "i am sad")
     {VoiceCommand::Sorry, "so sorry", nullptr},
     // praise (more of it is under "i love you": you are cute, good robot, good job)

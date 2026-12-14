@@ -1,5 +1,7 @@
 #include "app/SerialConsole.h"
 
+#include "behavior/Emotions.h"
+
 #include <Arduino.h>
 #include <Preferences.h>
 
@@ -38,7 +40,7 @@ void printFace() {
   const char* state = load == static_cast<int>(FaceLoad::Ready)     ? "loaded"
                       : load == static_cast<int>(FaceLoad::Loading) ? "loading"
                       : load == static_cast<int>(FaceLoad::Failed)  ? "FAILED to load"
-                      : load == static_cast<int>(FaceLoad::NoRoom)  ? "not loaded: too little internal RAM (FACE=1 tries again)"
+                      : load == static_cast<int>(FaceLoad::NoRoom)  ? "not loaded: it took too much internal RAM (RESTART tries again)"
                                                                     : "not loaded yet";
   Console.printf("face detection: %s, models %s", gFaceOn.load() ? "ON" : "OFF", state);
   if (load == static_cast<int>(FaceLoad::Ready))
@@ -71,7 +73,7 @@ void SerialConsole::printHelp() {
   Console.println("  CAL=1 / CAL=0           stream raw sensor values / stop");
   Console.println("  STATUS | MEMORY | FORGET | NOSLEEP=1 | NOSLEEP=0");
   Console.println("  GREET=1 / GREET=0       a hello for whoever the camera sees showing up: on / off (remembered)");
-  Console.println("  LEAVE=1 / LEAVE=0       a sad look after someone walking out of the picture: on / off (remembered)");
+  Console.println("  LIFT=1 / LIFT=0         \"0o0\" when picked up, relief when set down: on / off (remembered)");
   Console.println("  tests: LIGHT=0..1 | LIGHT=AUTO | SLEPT=hours | IDLE=minutes | TESTMODE=1/0 | UNHEARD");
   Console.println("  SLEEPLOG                the night: state, light, clock, why awake - every 10 min");
   Console.println("  TAP | PET               fake touch (face + sound + motor without the TTP223s)");
@@ -94,12 +96,13 @@ void SerialConsole::printHelp() {
   Console.println("  SAY: text               show the text on the screen for a few seconds (English; SAY: alone ends it)");
   Console.println("  SNAP                    the raw camera frame as text (tools/python/snap_decode.py makes a picture)");
   Console.println("  FACE | FACE=1 | FACE=0   face detection: what it costs / on / off (remembered; on: copies tilt and smile)");
-  Console.println("  FACEMIN=40              face detection tries to load only with this many KB of internal RAM free (until reset; 40 normally)");
+  Console.println("  FACEMIN=70              FACEMODEL=MSR loads only with this many KB of internal RAM free (until reset)");
   Console.println("  PERF                    what the robot's work costs right now: screen, camera, face detection, memory");
   Console.println("  FACETEST                Espressif's test picture + one camera frame through both face detectors (sit in front first)");
   Console.println("  AE=-2..2                camera exposure: darker .. brighter (until reset)");
   Console.println("  FACETHR=0.5,0.5         face detector score thresholds, stage 1 and 2 (until reset)");
   Console.println("  FACEMODEL=ESPDET / MSR  which face detector (until reset)");
+  Console.println("  EMO                     the feelings now: joy, love, hurt, sad, lonely, fear, excited (and bars on the page)");
   Console.println("  MEM | MEM=0             free memory (internal RAM, PSRAM) and the lowest since... / watch from now");
   Console.println("  SOUNDS                  play every sound once, with its name");
   Console.println("  LOUD=0.5                loudest sound as a share of the full swing, 0.02..1 (until reset)");
@@ -298,6 +301,20 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
   } else if (std::strcmp(line, "NOSLEEP=0") == 0) {
     noSleep_ = false;
     Console.println("light sleep enabled");
+  } else if (std::strcmp(line, "EMO") == 0) {  // update 54: the feelings
+    const robot::Emotions& emo = r.behavior().emotions();
+    Console.print("feelings:");
+    for (int i = 0; i < robot::kEmotionCount; ++i) {
+      const robot::Emotion e = static_cast<robot::Emotion>(i);
+      Console.printf(" %s %d%%", robot::emotionName(e), static_cast<int>(emo.level(e) * 100.0f + 0.5f));
+    }
+    const robot::Emotion d = emo.dominant();
+    Console.printf("\n  showing: %s; grudge: %s; scar %d%% (what old grudges left - fades over days, never quite)\n",
+                   d == robot::Emotion::Count ? "nothing in particular" : robot::emotionName(d),
+                   emo.sulking() ? "SULKING (petting + sorry, or a few sorries)"
+                   : emo.hurtShows() ? "hurt (a sorry is for it)"
+                                     : "none",
+                   static_cast<int>(emo.scar() * 100.0f + 0.5f));
   } else if (std::strcmp(line, "STATUS") == 0) {
     const robot::RobotStatus s = r.status();
     Console.printf("firmware update %d.%d; face detection %s\n", fw::kFirmwareUpdate, fw::kFirmwareFix,
@@ -382,13 +399,13 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
       r.behavior().debugIdle(static_cast<uint32_t>(m * 60000.0f), millis());
       Console.printf("idle: as if untouched for %.1f min\n", m);
     }
+  } else if (std::strcmp(line, "LIFT=1") == 0 || std::strcmp(line, "LIFT=0") == 0) {  // update 55
+    gLiftOn = line[5] == '1';
+    Console.printf("picked up / set down reactions %s %s\n", gLiftOn.load() ? "ON" : "OFF",
+                   saveCamGreet() ? "(saved)" : "(NOT saved - until reset)");
   } else if (std::strcmp(line, "GREET=1") == 0 || std::strcmp(line, "GREET=0") == 0) {  // update 52.4
     gGreetOn = line[6] == '1';
     Console.printf("camera hello %s %s\n", gGreetOn.load() ? "ON" : "OFF", saveCamGreet() ? "(saved)" : "(NOT saved - until reset)");
-  } else if (std::strcmp(line, "LEAVE=1") == 0 || std::strcmp(line, "LEAVE=0") == 0) {  // update 52.4
-    gLeaveOn = line[6] == '1';
-    Console.printf("sad look after someone leaving %s %s\n", gLeaveOn.load() ? "ON" : "OFF",
-                   saveCamGreet() ? "(saved)" : "(NOT saved - until reset)");
   } else if (std::strcmp(line, "TESTMODE=1") == 0 || std::strcmp(line, "TESTMODE=0") == 0) {
     r.behavior().setTestMode(line[9] == '1', millis());
     Console.println(line[9] == '1' ? "test mode: no meals / bath, not 'just switched on'" : "test mode off");
@@ -479,17 +496,15 @@ void SerialConsole::handle(const char* raw, robot::Robot& r, RtcClock& clock, Pe
     printFace();
   } else if (std::strcmp(line, "FACE=1") == 0 || std::strcmp(line, "FACE=0") == 0) {
     gFaceOn = line[5] == '1';
-    // (update 52.1) didn't fit / didn't load last time: FACE=1 tries again
-    if (gFaceOn.load() && gFaceLoad.load() < 0) gFaceLoad = static_cast<int>(FaceLoad::NotLoaded);
     Console.printf("face detection %s %s\n", gFaceOn.load() ? "ON" : "OFF", saveFaceOn() ? "(saved)" : "(NOT saved - until reset)");
-    if (gFaceOn.load() && gFaceLoad.load() == static_cast<int>(FaceLoad::NotLoaded))
-      Console.println("  the models load in a moment (the camera must be on: someone in front of it). FACE in ~10 s shows the cost");
+    // Update 53.3: the models load only at the start (later, with voice and Wi-Fi running, it crashed)
+    if (gFaceOn.load() && gFaceLoad.load() != static_cast<int>(FaceLoad::Ready))
+      Console.println("  the models load at the next start: RESTART");
   } else if (std::strncmp(line, "FACEMIN=", 8) == 0) {
     const int kb = std::atoi(line + 8);
     if (kb >= 20 && kb <= 200) {
       gFaceMinKb = kb;
-      Console.printf("face detection loads with at least %d KB internal RAM free (until reset); it still gives the memory back "
-                     "if less than %d KB is left. FACE=1 to try now\n", kb, fw::kFaceKeepInternalKb);
+      Console.printf("FACEMODEL=MSR loads with at least %d KB internal RAM free (until reset)\n", kb);
     } else {
       Console.println("FACEMIN=20..200 (KB)");
     }

@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "audio/SoundLibrary.h"
+#include "behavior/Emotions.h"
 #include "behavior/Habituation.h"
 #include "behavior/Memory.h"
 #include "behavior/Mood.h"
@@ -126,6 +127,7 @@ class BehaviorEngine {
   Activity activity() const { return state_; }
   bool peekWaiting() const { return peek_; }
   const Mood& mood() const { return mood_; }
+  const Emotions& emotions() const { return emo_; }  // update 54
   bool musicOn() const { return music_; }
   bool backNap() const { return backNap_; }  // update 46
   bool batteryLow() const { return batteryLow_; }
@@ -221,12 +223,11 @@ class BehaviorEngine {
   // … and test mode: no meals / bath (they'd keep it up in the middle of a test), and not
   // "just switched on" (that changes the rules of the first sleep).
   void setTestMode(bool on, uint32_t now);
-  // Update 52.4: someone showing up gets a hello (not every passer-by: one a minute at most), and
-  // someone walking out of the picture is followed with the eyes, a little sad. GREET=0 / LEAVE=0.
-  void setCameraGreetings(bool hello, bool sadLeave) {
-    arrivalHello_ = hello;
-    leaveSad_ = sadLeave;
-  }
+  // Update 52.4: someone showing up gets a hello (not every passer-by: one a minute at most). GREET=0.
+  // (Its sad goodbye, LEAVE=, went in update 53.2.)
+  void setCameraGreetings(bool hello) { arrivalHello_ = hello; }
+  // Update 55: reacting to being picked up / set down (LIFT=0 switches it off).
+  void setLiftReactions(bool on) { liftOn_ = on; }
   bool testMode() const { return testMode_; }
   void debugStartMeal(uint32_t now, int meal = -1);  // -1: the next meal kind in turn
   void debugStartBath(uint32_t now);
@@ -253,7 +254,7 @@ class BehaviorEngine {
   bool handleHandling(const Event& e, const BehaviorContext& ctx);  // toss / drop / flip
   void playGreeting(const BehaviorContext& ctx);
 
-  void handleAwake(const Event& e, const BehaviorContext& ctx, bool wasIdle, float hab, int recentTaps);
+  void handleAwake(const Event& e, const BehaviorContext& ctx, bool wasIdle, float hab, int recentTaps, bool wasHappy);
   void handleSleep(const Event& e, const BehaviorContext& ctx);
   void handleDrowsySleep(const Event& e, const BehaviorContext& ctx);
   void handleCommon(const Event& e, const BehaviorContext& ctx);
@@ -294,6 +295,10 @@ class BehaviorEngine {
   uint32_t lastUpdate_ = 0;
 
   Mood mood_;
+  Emotions emo_;  // update 54: the seven feelings (the grudge lives here now)
+  float hurtSaved_ = 0.0f;  // the grudge as last marked for saving
+  bool liftOn_ = true;      // update 55
+  bool lifted_ = false;     // held in a hand right now
   Habituation hab_;
   ReactionPlayer reactions_;
   Random rng_;
@@ -391,13 +396,8 @@ class BehaviorEngine {
   uint32_t upsetSince_ = 0;
   uint32_t lidsOpenAt_ = 0;        // stopped being sleepy while still cross: the eyes open from here
   uint32_t lastSootheAt_ = 0;
-  uint32_t hurtAt_ = 0;          // update 52.3: when it was last insulted (0 = forgiven / never)
-  int hurtCount_ = 0;            // insults since it last forgave
   bool arrivalHello_ = true;     // update 52.4: see setCameraGreetings()
-  bool leaveSad_ = true;
   uint32_t lastArrivalHelloAt_ = 0;
-  uint32_t lastLeaveSadAt_ = 0;
-  uint32_t arrivedAt_ = 0;       // when the person now in front showed up (0 = nobody)
   uint32_t nextHmphAt_ = 0;
   uint32_t grumbleAt_ = 0;         // nap woken badly: the short grumble after the surprise
   bool lastNight_ = false;  // night(ctx) at the last update

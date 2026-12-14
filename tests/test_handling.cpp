@@ -819,7 +819,7 @@ TEST(BatteryBarsAndChargingFromTheVoltage) {
   CHECK(!b.r.status().batteryCharging);
 }
 
-// ---- update 52.4: the camera's hello and goodbye
+// ---- update 52.4: the camera's hello
 TEST(SomeoneShowingUpGetsAHelloButOnlyOnceAMinute) {
   BehaviorEngine b;
   b.begin(0, 1);
@@ -840,46 +840,102 @@ TEST(SomeoneShowingUpGetsAHelloButOnlyOnceAMinute) {
 TEST(GreetOffMeansTheOldCuriousLook) {
   BehaviorEngine b;
   b.begin(0, 1);
-  b.setCameraGreetings(false, true);
+  b.setCameraGreetings(false);
   BehaviorContext c = noon(1000);
   send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
   CHECK(b.activeReaction() == ReactionKind::PersonSeen);
 }
 
-TEST(SomeoneWhoStayedIsSeenOffALittleSad) {
+TEST(NoSadGoodbyeAnyMore) {  // update 53.2: LEAVE= taken out
   BehaviorEngine b;
   b.begin(0, 1);
   BehaviorContext c = noon(1000);
   send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
   run(b, c, 15000, 500);
   send(b, c, EventType::PersonLeft, 1.0f, -0.9f, -0.1f);
-  const FaceDirective d = faceAt(b, c);
-  CHECK(d.expr == Expression::Sad);
-  CHECK(d.gazeOverride);
-  CHECK_NEAR(d.gazeX, -0.9f, 0.01f);  // the eyes go where they went
-}
-
-TEST(APasserByOrSomeoneLongGoneIsNotSeenOff) {
-  BehaviorEngine b;
-  b.begin(0, 1);
-  BehaviorContext c = noon(1000);
-  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
-  run(b, c, 3000, 500);
-  send(b, c, EventType::PersonLeft, 1.0f, -0.9f, -0.1f);  // only passed by
-  CHECK(faceAt(b, c).expr != Expression::Sad);
-  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
-  run(b, c, 15000, 500);
-  send(b, c, EventType::PersonLeft, 0.0f);  // nobody saw them go (the 3-minute timeout)
   CHECK(faceAt(b, c).expr != Expression::Sad);
 }
 
-TEST(LeaveOffMeansNoSadGoodbye) {
+// ---- update 55: picked up by hand / set down ---------------------------------
+namespace {
+// This robot stands with IMU x up (Config.h: kImuUpAxis 0).
+struct Hand {
+  Imu m;
+  void standStill(int ms) {
+    for (int i = 0; i < ms / 5; ++i) m.sample(1.0f + 0.005f * m.rng.sym(), 0.005f * m.rng.sym(), 0.005f * m.rng.sym());
+  }
+  void lift(int ms, float g) { for (int i = 0; i < ms / 5; ++i) m.sample(1.0f + g, 0.01f * m.rng.sym(), 0.01f * m.rng.sym()); }
+  void hold(int ms) {  // a hand: never quite still, a little tilted
+    for (int i = 0; i < ms / 5; ++i) m.sample(0.98f + 0.05f * m.rng.sym(), 0.12f + 0.05f * m.rng.sym(), 0.05f * m.rng.sym());
+  }
+};
+}  // namespace
+
+TEST(LiftPickedUpThenSetDown) {
+  Hand h;
+  h.standStill(2000);
+  h.lift(200, 0.15f);
+  h.hold(1500);
+  CHECK(h.m.count(EventType::PickedUp) == 1);
+  CHECK(h.m.c.lifted());
+  CHECK(h.m.count(EventType::PutDown) == 0);
+  h.standStill(3000);  // (the gravity filter needs ~1 s to settle, then 1.2 s still)
+  CHECK(h.m.count(EventType::PutDown) == 1);
+  CHECK(!h.m.c.lifted());
+  CHECK(h.m.count(EventType::LightHit) == 0);
+  CHECK(h.m.count(EventType::GentleShake) == 0);
+}
+
+TEST(LiftAKnockOnTheDeskIsNotALift) {
+  Hand h;
+  h.standStill(2000);
+  for (int i = 0; i < 3; ++i) h.m.sample(1.9f, 0.1f, 0.0f);  // 15 ms
+  h.standStill(1500);
+  CHECK(h.m.count(EventType::PickedUp) == 0);
+}
+
+TEST(LiftPushedAlongTheDeskIsNotALift) {
+  Hand h;
+  h.standStill(2000);
+  for (int i = 0; i < 60; ++i) h.m.sample(1.0f, 0.2f, 0.0f);  // 300 ms sideways
+  h.standStill(1500);
+  CHECK(h.m.count(EventType::PickedUp) == 0);
+}
+
+TEST(LiftABriefNudgeThatSettlesIsNotALift) {
+  Hand h;
+  h.standStill(2000);
+  h.lift(100, 0.1f);  // a short bump up...
+  h.standStill(1500);  // ...and straight back to rest
+  CHECK(h.m.count(EventType::PickedUp) == 0);
+}
+
+TEST(LiftNeedsARestFirst) {
+  Hand h;
+  h.hold(2000);  // already in a hand
+  h.lift(200, 0.15f);
+  h.hold(800);
+  CHECK(h.m.count(EventType::PickedUp) == 0);
+}
+
+TEST(LiftFaceAndOffSwitch) {
   BehaviorEngine b;
   b.begin(0, 1);
-  b.setCameraGreetings(true, false);
   BehaviorContext c = noon(1000);
-  send(b, c, EventType::PersonAppeared, 1.0f, 0.1f, -0.1f);
-  run(b, c, 15000, 500);
-  send(b, c, EventType::PersonLeft, 1.0f, -0.9f, -0.1f);
-  CHECK(faceAt(b, c).expr != Expression::Sad);
+  run(b, c, 3000, 100);
+  send(b, c, EventType::PickedUp);
+  CHECK(b.face(c.now).expr == Expression::Surprised);
+  CHECK(popSoundId(b, SoundId::Huh));
+  run(b, c, 3000, 100);
+  CHECK(b.face(c.now).expr == Expression::Curious);  // held: curious
+  send(b, c, EventType::PutDown);
+  CHECK(b.face(c.now).expr == Expression::Content);
+
+  BehaviorEngine off;
+  off.begin(0, 1);
+  off.setLiftReactions(false);
+  BehaviorContext d = noon(1000);
+  run(off, d, 3000, 100);
+  send(off, d, EventType::PickedUp);
+  CHECK(off.face(d.now).expr != Expression::Surprised);
 }

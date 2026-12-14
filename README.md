@@ -211,7 +211,6 @@ Type them in the Serial Monitor (115200) or on the web page. Upper or lower case
 | `CAL=1` / `CAL=0` | stream raw sensor values (for `serial_plot.py`) / stop |
 | `NOSLEEP=1` / `NOSLEEP=0` | turn the night-time light sleep off and on |
 | `GREET=1` / `GREET=0` | the hello for whoever the camera sees showing up (one a minute at most): on / off (remembered) |
-| `LEAVE=1` / `LEAVE=0` | the sad look after someone who stayed walks out of the picture: on / off (remembered) |
 | `TAP` / `PET` / `HELLO` | a fake touch or pet / the birthday animation |
 | `SOLO` / `HICCUP` / `CLAP` | a hobby right now / hiccups / a fake loud noise |
 | `MEAL` / `MEAL=B\|L\|D` / `BATH` / `ROUTINE` | meal / bath / today's times |
@@ -227,7 +226,9 @@ Type them in the Serial Monitor (115200) or on the web page. Upper or lower case
 | `CAMFLIP` / `CAMMIRROR` / `ROTATE 90\|-90\|0` / `FPS=1..25` | image direction / rotation (remembered) / frames per second |
 | `FACE` / `FACE=1` / `FACE=0` | face detection: what it costs / on / off (remembered; on, it copies a head tilt and a smile) |
 | `PERF` | what its work costs right now: screen, camera, face detection, memory, voice |
-| `I2C` / `BUZZ` / `MEM` | I2C parts / vibration motor test / free memory |
+| `LIFT=1` / `LIFT=0` | "0o0" when picked up, a little relief when set down: on / off (remembered) |
+| `EMO` | the feelings now (joy, love, hurt, sad, lonely, fear, excited) — also as bars on the robot's page |
+| `I2C` / `BUZZ` / `MEM` | I2C parts / vibration motor test / free memory (and the lowest since the start; `MEM=0` watches from now) |
 | `WIFI` / `WIFI=name,password` / `WIFI=OFF` / `WEBPASS=…` | Wi-Fi status and setup / the page's password |
 | `SLEEPLOG` | the night's sleep log |
 | `LIGHT=0..1` / `SLEPT=8` / `IDLE=10` / `TESTMODE=1` | test commands |

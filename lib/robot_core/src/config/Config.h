@@ -282,6 +282,24 @@ constexpr float kMaskHitFactor = 1.5f;
 constexpr float kMaskShakeFactor = 2.5f;
 
 // ------------------------------------------------- Toss / drop (free fall) ---
+// Update 55: picked up by hand. Resting still on the table, then an upward push that lasts (a lift,
+// not a knock), then it keeps moving a little (a hand is never quite still) or tilts: picked up.
+// Set down: upright and still again for a moment.
+constexpr float kLiftStillG = 0.025f;          // |linear acceleration| below this = still
+constexpr uint32_t kLiftRestMs = 1500;         // still this long on the table before a lift counts
+constexpr float kLiftUpG = 0.06f;              // upward (along gravity) more than this...
+constexpr uint32_t kLiftUpMs = 80;             // ...for this long = a lift starting (a knock is shorter)
+constexpr float kLiftMaxG = 1.6f;              // a jolt above this during it = a knock, not a lift
+constexpr uint32_t kLiftConfirmMs = 400;       // then: not still again within this, or tilted...
+constexpr float kLiftTiltDeg = 10.0f;          // ...more than this = picked up
+constexpr uint32_t kPutDownStillMs = 1200;     // lifted, then upright and still this long = set down
+constexpr uint32_t kLiftForgetStillMs = 6000;  // still this long in any other position: forget it was lifted
+constexpr uint32_t kDurPickedUp = 1400;        // the "0o0"
+// Update 55.1: a hand landing on the head (or back) jolts the robot like a light knock. A light hit
+// from this long before a touch starts until this long after is the hand, not a hit (it waits that
+// long before it reacts to one).
+constexpr uint32_t kHitTouchBeforeMs = 400;    // the touch started up to this long before the jolt...
+constexpr uint32_t kHitTouchAfterMs = 250;     // ...or starts up to this long after it
 constexpr float kFreeFallG = 0.35f;           // |a| below this = falling
 constexpr uint32_t kFreeFallMinMs = 100;      // confirm the fall after this long (vertical shaking dips are shorter)
 constexpr float kTossLaunchG = 1.6f;          // a throw starts with a push above this
@@ -573,7 +591,7 @@ constexpr uint32_t kVisionExitMs = 1000;           // …و بعدش این مد
 constexpr float kVisionMotionGainFace = 0.25f;     // …و وقتی صورتش تازه دیده شده (آپدیت ۵۱: ۰٫۱۵ → ۰٫۲۵)
 constexpr float kVisionFaceGain = 0.8f;
 constexpr float kVisionFaceGate = 0.4f;            // صورت دیگر وقتی صورت ما همین الان اینجا بود: نادیده
-constexpr uint32_t kVisionFaceHoldMs = 1500;
+constexpr uint32_t kVisionFaceHoldMs = 3000;  // 53.2: 1500 -> 3000 (a face lost for a moment keeps the eyes)
 constexpr uint32_t kVisionTargetHoldMs = 8000;     // بعد از این بی‌خبری، «نمی‌دانم کجاست» (حضور تا ۳ دقیقه می‌ماند)
 constexpr float kVisionGazeGainX = 1.4f;           // یک نگاشت برای صورت و حرکت: آدم ۷۰٪ کنار → چشم کاملاً کنار
 constexpr float kVisionGazeGainY = 1.2f;
@@ -592,9 +610,11 @@ constexpr float kSmileOn = 1.15f;                  // mouth width / eye distance
 constexpr float kSmileOff = 1.07f;
 constexpr float kSmileLearnDown = 0.3f;            // "usual" follows a narrower mouth fast…
 constexpr float kSmileLearnUp = 0.03f;             // …and a wider one slowly (so a smile doesn't become usual)
-constexpr int kMimicWarmup = 6;                    // faces of a new person before smile / up-down are judged
+// Update 53.2: by time, not by a count of faces (the detector sees ~1 face a second, not 2.7)
+constexpr uint32_t kMimicWarmupMs = 2000;          // a new person: up-down judged after this long (and 2 faces)
+constexpr uint32_t kSmileMaxMs = 20000;            // "smiling" this long without a break = it's their usual face
 constexpr uint32_t kMimicNewPersonMs = 4000;       // a face after this long unseen = start learning again
-constexpr uint32_t kMimicFreshMs = 900;            // the robot copies a pose only this long after it was seen
+constexpr uint32_t kMimicFreshMs = 2000;           // the robot copies a pose this long after it was seen (53.2: 900 -> 2000)
 constexpr uint32_t kSmileLostMs = 1500;            // no face this long: not smiling any more
 constexpr float kMimicRollPx = 24.0f;              // half the distance between the eyes: tilt = ±sin(angle)·this
 constexpr float kMimicYawPx = 8.0f;                // the face turns: shifts this far (and the far eye narrows)
@@ -637,13 +657,43 @@ constexpr uint32_t kDurVoiceLove = 2500;
 constexpr float kAffectionVoiceLove = 0.004f;    // like a tap (the daily cap applies)
 // update 52.3: insults, sorry, praise, a kiss
 constexpr float kAffectionInsult = 0.004f;       // an insult takes back what an "I love you" gives
-constexpr uint32_t kHurtMemoryMs = 3UL * 60UL * 1000UL;  // still hurt this long (a sorry ends it)
-// Update 52.4: the camera's hello and goodbye
+// (update 54: kHurtMemoryMs went - the grudge is the emotion engine's "hurt" now)
+// ---- update 54: the emotion engine (behavior/Emotions)
+// how fast each one fades by itself (half-life, s)
+constexpr float kEmoJoyHalfLifeS = 180.0f;
+constexpr float kEmoExciteHalfLifeS = 40.0f;
+constexpr float kEmoFearHalfLifeS = 8.0f;
+constexpr float kEmoSadHalfLifeS = 600.0f;
+constexpr float kEmoHurtHalfLifeS = 45.0f * 60.0f;         // a grudge: most of it gone in a couple of hours
+constexpr float kEmoScarHalfLifeS = 10.0f * 24.0f * 3600.0f; // what a deep grudge leaves: days
+constexpr float kEmoLonelyRiseS = 20.0f * 60.0f;
+constexpr float kEmoLonelyEaseS = 60.0f;
+constexpr float kEmoLonelyRampMs = 2.0f * 3600.0f * 1000.0f; // after kLonelyAfterMs: fully lonely this much later
+// the grudge
+constexpr float kEmoHurtShow = 0.15f;      // over the scar: it shows, and a sorry is for it
+constexpr float kEmoHurtSmall = 0.40f;     // below: one sorry ends it
+constexpr float kEmoSulk = 0.70f;          // from here: sulking - a sorry alone barely reaches it
+constexpr float kEmoSorryStep = 0.25f;     // a real grudge: what one sorry takes
+constexpr float kEmoSorrySulkStep = 0.12f; // sulking: what a sorry alone takes
+constexpr float kEmoSorryAfterPet = 0.45f; // sulking, but petted first: what the sorry takes
+constexpr uint32_t kEmoPetBeforeSorryMs = 2UL * 60UL * 1000UL;  // "petted first" = in the last 2 minutes
+constexpr float kEmoPetSoothe = 0.05f;     // petting softens a grudge a little (a long petting)
+constexpr float kEmoPetJoy = 0.35f;
+constexpr float kEmoInsultHurt = 0.30f;    // an insult: this much...
+constexpr float kEmoInsultHurtLove = 0.20f;  // ...+ this much more the closer you are (love 1)
+constexpr float kEmoHitHurt = 0.15f;       // a strong hit
+constexpr float kEmoScarStep = 0.03f;      // a deep grudge healed: the scar grows this much
+constexpr float kEmoScarMax = 0.15f;
+constexpr float kEmoScarFloor = 0.01f;     // once scarred, never quite nothing
+// where each one shows on the face
+constexpr float kEmoJoyShow = 0.55f;
+constexpr float kEmoSadShow = 0.45f;
+constexpr float kEmoLonelyShow = 0.6f;
+constexpr float kEmoFearShow = 0.5f;
+constexpr float kEmoExciteShow = 0.7f;
+// Update 52.4: the camera's hello
 constexpr uint32_t kArrivalHelloGapMs = 60UL * 1000UL;  // a hello for someone showing up: one a minute at most
 constexpr uint32_t kDurArrivalHello = 1500;
-constexpr uint32_t kLeaveSadMinStayMs = 8000;            // only for someone who stayed at least this long
-constexpr uint32_t kLeaveSadGapMs = 60UL * 1000UL;
-constexpr uint32_t kDurLeaveSad = 2200;                  // the eyes on the way out, a little sad
 constexpr uint32_t kDurSulk = 4000;              // insulted again while hurt
 // update 25: eating, the bath, hobbies, "look at me" by voice
 constexpr int kVoiceMealEarlyMin = 60;            // a meal asked for up to an hour early is that meal; otherwise a snack

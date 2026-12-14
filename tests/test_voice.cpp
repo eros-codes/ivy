@@ -30,6 +30,14 @@ struct Bot {
       if (now % 30 == 0) r.render(now);  // (the shown expression comes from the renderer)
     }
   }
+  // update 54: hours at a time (one tick a second, no drawing)
+  void runCoarse(uint32_t ms) {
+    for (uint32_t t = 0; t < ms; t += 1000) {
+      now += 1000;
+      ++sec;
+      r.tick(now, sec);
+    }
+  }
   void wake() {
     r.postEvent(makeEvent(EventType::VoiceWake, now));
     run(30);
@@ -435,7 +443,8 @@ TEST(AnInsultHurtsAndASorryForgives) {
   const float before = b.r.status().affection;
   b.say(VoiceCommand::Insult);
   b.run(300);
-  CHECK(b.r.status().expression == Expression::Sad);  // hurt, not cross
+  // hurt, not cross (update 54: disappointed when it was close to you)
+  CHECK(b.r.status().expression == Expression::Sad || b.r.status().expression == Expression::Hurt);
   CHECK(b.r.status().affection <= before);
   b.run(4000);
   b.say(VoiceCommand::Sorry);
@@ -455,18 +464,55 @@ TEST(TwoInsultsMakeItSulkAndOneSorryIsNotEnough) {
   b.say(VoiceCommand::Insult);
   b.run(300);
   CHECK(b.r.status().expression == Expression::Grumpy);
+  CHECK(b.r.behavior().emotions().sulking());
   b.run(5000);
   b.say(VoiceCommand::Sorry);  // softens it, doesn't end it
   b.run(300);
-  CHECK(b.r.status().expression == Expression::Calm);
+  CHECK(b.r.behavior().emotions().hurtShows());
   b.run(4000);
   b.say(VoiceCommand::Kiss);  // still hurt: no kiss
   b.run(300);
   CHECK(b.r.status().expression == Expression::Grumpy);
   b.run(4000);
-  b.say(VoiceCommand::Sorry);  // the second sorry
+  // update 54: a deep grudge takes petting first - then a sorry ends it
+  b.r.setTouch(true, false);
+  b.run(4000);
+  b.r.setTouch(false, false);
+  b.run(1500);
+  b.say(VoiceCommand::Sorry);
   b.run(300);
   CHECK(b.r.status().expression == Expression::Content);
+  CHECK(!b.r.behavior().emotions().hurtShows());
+}
+
+TEST(ADeepGrudgeTakesSeveralSorriesWithoutPetting) {  // update 54
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::Insult);
+  b.run(2000);
+  b.say(VoiceCommand::Insult);
+  b.run(2000);
+  int sorries = 0;
+  while (b.r.behavior().emotions().hurtShows() && sorries < 10) {
+    b.run(3000);
+    b.say(VoiceCommand::Sorry);
+    ++sorries;
+  }
+  CHECK(sorries >= 3);
+  CHECK(sorries <= 6);
+}
+
+TEST(ADeepGrudgeLeavesAScarThatNeverQuiteGoes) {  // update 54
+  Bot b;
+  b.greeted();
+  b.say(VoiceCommand::Insult);
+  b.run(1000);
+  b.say(VoiceCommand::Insult);
+  b.run(1000);
+  b.say(VoiceCommand::Insult);
+  b.runCoarse(8UL * 3600UL * 1000UL);  // a long day later (asleep or not, the grudge fades)
+  CHECK(!b.r.behavior().emotions().hurtShows());
+  CHECK(b.r.behavior().emotions().scar() > 0.0f);
 }
 
 TEST(SorryForNothingIsAPuzzle) {
@@ -481,7 +527,8 @@ TEST(TheHurtFadesByItself) {
   Bot b;
   b.greeted();
   b.say(VoiceCommand::Insult);
-  b.run(cfg::kHurtMemoryMs + 2000);
+  b.runCoarse(2UL * 3600UL * 1000UL);  // update 54: a small grudge is gone in a couple of hours
+  b.run(3000);
   b.say(VoiceCommand::Kiss);  // long ago: it sends the kiss
   b.run(200);
   CHECK(b.face().heartAt != 0);
@@ -549,4 +596,29 @@ TEST(NotHurtISadStillComfortsYou) {
   b.run(200);
   CHECK(b.r.status().reaction == ReactionKind::Voice);
   CHECK(b.r.status().expression == Expression::Content);
+}
+
+// ---- update 55.1: a hand landing is not a hit ------------------------------
+TEST(AHandLandingForAPettingIsNotAHit) {
+  Bot b;
+  b.greeted();
+  b.run(3000);
+  const float fear0 = b.r.behavior().emotions().level(Emotion::Fear);
+  b.r.postEvent(makeEvent(EventType::LightHit, b.now, 1.5f));  // the jolt of the hand...
+  b.run(100);
+  b.r.setTouch(true, false);  // ...and the touch, a moment later
+  b.run(2000);
+  b.r.setTouch(false, false);
+  b.run(500);
+  CHECK(b.r.behavior().emotions().level(Emotion::Fear) <= fear0 + 0.01f);
+  CHECK(b.r.status().expression != Expression::Surprised);
+}
+
+TEST(AHitWithoutATouchStillCounts) {
+  Bot b;
+  b.greeted();
+  b.run(3000);
+  b.r.postEvent(makeEvent(EventType::LightHit, b.now, 1.5f));
+  b.run(400);  // (it waits ~0.25 s for a touch)
+  CHECK(b.r.behavior().emotions().level(Emotion::Fear) > 0.05f);
 }

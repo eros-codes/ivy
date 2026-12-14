@@ -23,6 +23,8 @@ void ImuClassifier::reset() {
   motorActive_ = false;
   anyLaunch_ = ffCandidate_ = inFlight_ = anySuppress_ = false;
   landCount_ = 0;
+  lift_ = Lift::Unknown;
+  still_ = false;
   for (float& v : ring_) v = 0.0f;
   for (auto& a : axis_)
     for (float& v : a) v = 0.0f;
@@ -195,12 +197,95 @@ int ImuClassifier::push(float ax, float ay, float az, uint32_t t, Event* out, in
     }
   }
 
+  updateLift(ax, ay, az, lin, mask, t, out, maxOut, count);
+
   // ---------------------------------------------------------- Shakes -------
   if (t - lastEvalAt_ >= cfg::kShakeEvalEveryMs) {
     lastEvalAt_ = t;
     evaluateShake(t, out, maxOut, count);
   }
   return count;
+}
+
+// Update 55: picked up by hand / set down again.
+void ImuClassifier::updateLift(float ax, float ay, float az, float lin, bool mask, uint32_t t, Event* out, int maxOut,
+                               int& count) {
+  const bool airborne = inFlight_ || ffCandidate_;
+  if (airborne) {  // thrown or dropped: that has its own events
+    lift_ = Lift::Unknown;
+    still_ = false;
+    return;
+  }
+  // Still? (the vibration motor shakes it: never still meanwhile)
+  const bool stillNow = !mask && lin < cfg::kLiftStillG;
+  if (stillNow && !still_) stillSince_ = t;
+  still_ = stillNow;
+  const uint32_t stillMs = still_ ? t - stillSince_ : 0;
+  const float mag = std::sqrt(ax * ax + ay * ay + az * az);
+
+  switch (lift_) {
+    case Lift::Unknown:
+    case Lift::Resting:
+      if (lift_ == Lift::Unknown && stillMs >= cfg::kLiftRestMs) lift_ = Lift::Resting;
+      if (lift_ != Lift::Resting) break;
+      if (still_) {  // how it rests: "up" (to tell a lift) and the size of gravity
+        const float n = std::sqrt(gx_ * gx_ + gy_ * gy_ + gz_ * gz_);
+        if (n > 0.5f) {
+          restUx_ = gx_ / n;
+          restUy_ = gy_ / n;
+          restUz_ = gz_ / n;
+          restG_ = n;
+        }
+      } else if (!mask) {
+        const float up = ax * restUx_ + ay * restUy_ + az * restUz_ - restG_;  // > 0: pushed upwards
+        if (up > cfg::kLiftUpG && lin < cfg::kLiftMaxG) {
+          lift_ = Lift::Rising;
+          riseSince_ = t;
+        }
+      }
+      break;
+    case Lift::Rising: {
+      const float up = ax * restUx_ + ay * restUy_ + az * restUz_ - restG_;
+      if (mask || lin >= cfg::kLiftMaxG || up <= cfg::kLiftUpG) {
+        lift_ = Lift::Unknown;  // too short (a knock) or a jolt: not a lift - wait for rest again
+      } else if (t - riseSince_ >= cfg::kLiftUpMs) {
+        lift_ = Lift::Confirming;
+        confirmUntil_ = t + cfg::kLiftConfirmMs;
+        movedInConfirm_ = false;
+      }
+      break;
+    }
+    case Lift::Confirming: {
+      if (lin >= cfg::kLiftMaxG || dbg_.activeFrac >= cfg::kShakeActiveFraction) {
+        lift_ = Lift::Unknown;  // a knock or a shake after all
+        break;
+      }
+      if (!still_) movedInConfirm_ = true;
+      if (static_cast<int32_t>(t - confirmUntil_) < 0) break;
+      const float n = mag > 0.3f ? mag : 1.0f;
+      const float cosTilt = (ax * restUx_ + ay * restUy_ + az * restUz_) / n;
+      const bool tilted = cosTilt < std::cos(cfg::kLiftTiltDeg * 3.14159265f / 180.0f);
+      const bool settled = still_ && stillMs >= cfg::kLiftConfirmMs / 2;
+      if ((movedInConfirm_ && !settled) || tilted) {
+        lift_ = Lift::Lifted;
+        if (count < maxOut) out[count++] = makeEvent(EventType::PickedUp, riseSince_);
+      } else {
+        lift_ = Lift::Unknown;  // it settled back where it was: a nudge
+      }
+      break;
+    }
+    case Lift::Lifted: {
+      const float n = mag > 0.3f ? mag : 1.0f;
+      const float upright = (cfg::kImuUpAxis == 0 ? ax : (cfg::kImuUpAxis == 1 ? ay : az)) * cfg::kImuUpSign / n;
+      if (still_ && upright >= 0.9f && stillMs >= cfg::kPutDownStillMs) {
+        lift_ = Lift::Unknown;  // a fresh rest before the next lift counts
+        if (count < maxOut) out[count++] = makeEvent(EventType::PutDown, t);
+      } else if (still_ && stillMs >= cfg::kLiftForgetStillMs) {
+        lift_ = Lift::Unknown;  // left lying in some other way: forget it quietly
+      }
+      break;
+    }
+  }
 }
 
 void ImuClassifier::evaluateShake(uint32_t t, Event* out, int maxOut, int& count) {

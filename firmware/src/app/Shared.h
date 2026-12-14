@@ -84,15 +84,29 @@ extern std::atomic<uint32_t> gFaceHits;
 extern std::atomic<bool> gFaceOn;
 void loadFaceOn();   // from the flash (a task with its stack in internal RAM)
 bool saveFaceOn();
-// Update 52.4: the camera's hello for whoever shows up (GREET=1/0) and the sad look after someone
-// walking out (LEAVE=1/0) - both on unless switched off (remembered).
+// Update 52.4: the camera's hello for whoever shows up (GREET=1/0) - on unless switched off (remembered).
 extern std::atomic<bool> gGreetOn;
-extern std::atomic<bool> gLeaveOn;
+// Update 55: reacting to being picked up / set down (LIFT=1/0, remembered with GREET).
+extern std::atomic<bool> gLiftOn;
 void loadCamGreet();
+// Update 53.2: the usual mouth width (copying the face) - remembered across restarts. Loaded and
+// saved from internal-stack tasks only (the camera task's stack is in PSRAM).
+extern std::atomic<float> gSmileUsual;     // as loaded / last saved
+extern std::atomic<float> gSmileUsualNow;  // what the camera task has learned
+void loadSmileUsual();
+void saveSmileUsualIfChanged();  // main loop, every 10 min: only a change of 3 %+ is written
 bool saveCamGreet();
 enum class FaceLoad : int { NotLoaded = 0, Loading = 1, Ready = 2, Failed = -1, NoRoom = -2 };
 extern std::atomic<bool> gStartupDone;               // voice and Wi-Fi have started (update 52.1)
-extern std::atomic<int> gFaceMinKb;                  // FACEMIN=: internal RAM it must find free (update 52.2)
+extern std::atomic<int> gFaceMinKb;                  // FACEMIN=: internal RAM MSR must find free (update 52.2)
+// Update 53.3: the face models load at the start only - main asks (gFaceBootLoad) before the voice
+// and Wi-Fi start, the camera task loads them (or not) and says it's done (gFaceBootDone).
+extern std::atomic<bool> gFaceBootLoad;
+// Update 54: the seven feelings, 0..100 (joy, love, hurt, sad, lonely, fear, excited) and the
+// grudge's scar - copied by the main loop for the web page's bars.
+extern std::atomic<uint8_t> gEmo[7];
+extern std::atomic<uint8_t> gEmoScar;
+extern std::atomic<bool> gFaceBootDone;
 extern std::atomic<int> gFaceLoad;                   // FaceLoad
 extern std::atomic<int> gFaceLoadInternalKb;         // what loading the models took: internal RAM
 extern std::atomic<int> gFaceLoadPsramKb;            // ... and PSRAM

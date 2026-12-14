@@ -190,6 +190,9 @@ void detectTask(void*) {
       postEvent(robot::makeEvent(robot::EventType::VoiceCommand, now, static_cast<float>(cmd), r->prob[0]));
       Console.printf("voice: %s (sure %.2f, level %.0f dBFS)\n", robot::voiceCommandName(static_cast<robot::VoiceCommand>(cmd)),
                      r->prob[0], gLastLevel.load());
+      // Update 53.3: what it heard, sound by sound - also when it did understand (a weak "sure"
+      // shows which sounds to add as another spelling).
+      if (r->raw_string[0]) Console.printf("       heard as: %s\n", r->raw_string);
       // Update 52.4: what else it might have been - the next guesses and how sure of each, to
       // see which phrase a misheard one loses to (and how close it was).
       if (r->num > 1) {
@@ -208,6 +211,12 @@ void detectTask(void*) {
       ++gUnheard;
       postEvent(robot::makeEvent(robot::EventType::VoiceUnheard, now));
       Console.printf("voice: no command understood (level %.0f dBFS)\n", gLastLevel.load());
+      // Update 53.2: what it heard, sound by sound (MultiNet's own letters: n = "a" of father,
+      // e = "o" of caught, a = "a" of cat, c = "u" of cut, m = "ee", R = r ...) - the way to add
+      // a pronunciation it misses exactly as it hears it.
+      // (53.3: also when this loop stopped waiting itself - 53.2 asked only after the recogniser's own timeout)
+      esp_mn_results_t* t = gMn->get_results(gMnData);
+      Console.printf("       heard as: %s\n", t && t->raw_string[0] ? t->raw_string : "(nothing it could spell)");
     }
     listening = false;
     gListening = false;

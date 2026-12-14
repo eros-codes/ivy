@@ -28,6 +28,7 @@ const FacePreset kPresets[static_cast<int>(Expression::Count)] = {
   /* Focused    */ {{34, 30, 9, 0.20f, 0.00f, 0.00f, 0}, {34, 30, 9, 0.20f, 0.00f, 0.00f, 0}, Mouth::None},
   /* Grumpy     */ {{34, 32, 8, 0.22f, 0.22f, 0.00f, 1}, {34, 32, 8, 0.22f, 0.22f, 0.00f, 1}, Mouth::Flat},
   /* Cool       */ {{34, 24, 8, 0.15f, 0.00f, 0.00f, 0}, {34, 24, 8, 0.15f, 0.00f, 0.00f, 0}, Mouth::Smirk},
+  /* Hurt       */ {{32, 30, 9, 0.42f, -0.15f, 0.00f, 4}, {32, 30, 9, 0.42f, -0.15f, 0.00f, 4}, Mouth::Flat},
 };
 }  // namespace
 
@@ -59,6 +60,7 @@ const char* expressionName(Expression e) {
     case Expression::Focused: return "Focused";
     case Expression::Grumpy: return "Grumpy";
     case Expression::Cool: return "Cool";
+    case Expression::Hurt: return "Hurt";
     default: return "?";
   }
 }

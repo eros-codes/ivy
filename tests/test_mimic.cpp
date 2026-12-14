@@ -128,6 +128,54 @@ TEST(MimicSmileEndsWhenTheFaceIsGone) {
   CHECK(!f.m.smiling());
 }
 
+// ---- update 53.2: by time, and the usual mouth remembered
+
+TEST(MimicSmileOnArrivalIsSeenWithAUsualMouthRemembered) {
+  Feed f;
+  f.m.remember(0.6f);  // face(): mouth 0.24 / eyes 0.4 — remembered from before
+  f.see(face(0.0f, 0.0f, 0.0f, 1.3f));  // arrives smiling
+  f.see(face(0.0f, 0.0f, 0.0f, 1.3f));
+  CHECK(f.m.smiling());
+  CHECK(f.smiles(1.0f) == 1);
+}
+
+TEST(MimicWithoutAMemoryASmileOnArrivalBecomesTheUsual) {  // (why the memory is needed)
+  Feed f;
+  for (int i = 0; i < 8; ++i) f.see(face(0.0f, 0.0f, 0.0f, 1.3f));
+  CHECK(!f.m.smiling());
+}
+
+TEST(MimicWarmsUpByTimeWithASlowDetector) {
+  Feed f;
+  Event out[4];
+  // one face a second (face detection squeezed): up-down after 2 s, not after 6 faces
+  for (int i = 0; i < 3; ++i) {
+    f.m.onFace(face(), f.t, out, 4);
+    f.t += 1000;
+  }
+  f.m.onFace(face(0.0f, 0.0f, 0.05f), f.t, out, 4);
+  CHECK(f.m.pose().pitch > 0.3f);
+}
+
+TEST(MimicANeverEndingSmileBecomesTheUsualFace) {
+  Feed f;
+  f.m.remember(0.45f);  // a wrong memory: everyone looks "smiling" against it
+  for (int i = 0; i < 4; ++i) f.see(face());
+  CHECK(f.m.smiling());
+  for (int i = 0; i < 60; ++i) f.see(face());  // 22 s of the same face
+  CHECK(!f.m.smiling());
+  CHECK_NEAR(f.m.rememberNow(), 0.6f, 0.03f);  // learned it instead
+}
+
+TEST(MimicRemembersTheUsualMouthItLearned) {
+  Feed f;
+  CHECK(f.m.rememberNow() == 0.0f);
+  for (int i = 0; i < 8; ++i) f.see(face());
+  CHECK_NEAR(f.m.rememberNow(), 0.6f, 0.02f);
+  f.m.reset();  // a reset keeps it
+  CHECK_NEAR(f.m.rememberNow(), 0.6f, 0.02f);
+}
+
 TEST(MimicNeedsThePoints) {
   Feed f;
   FaceObs o = face(20.0f);

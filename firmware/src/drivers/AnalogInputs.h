@@ -90,7 +90,17 @@ class AnalogBus {
   int32_t raw_[256];
   float xm_[256], xv_[256];
   robot::MicConditioner music_{robot::cfg::kMicHighPassHz, static_cast<float>(robot::cfg::kMicSampleRate)};
-  robot::MicConditioner voice_{robot::cfg::kVoicePreHighPassHz, static_cast<float>(robot::cfg::kMicSampleRate)};
+  // Update 54.1: the voice's automatic gain turns down only for a loudness that lasts (a second and
+  // more) - "Hey Ivy" said close by used to turn it down at once, and the command went unheard.
+  static robot::MicAgc::Params voiceAgcParams() {
+    robot::MicAgc::Params p;
+    p.hotWindowMs = 1500.0f;
+    p.hotShare = 0.5f;
+    p.attackGapMs = 1000;
+    return p;
+  }
+  robot::MicConditioner voice_{robot::cfg::kVoicePreHighPassHz, static_cast<float>(robot::cfg::kMicSampleRate),
+                               voiceAgcParams()};
 
   // ADS1115
   bool adsOk_ = false;

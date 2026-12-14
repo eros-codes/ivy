@@ -179,7 +179,7 @@ TEST(OlderSavesStillLoad) {  // the date took two bytes that were reserved
   old.calendarDay = 0;
   CHECK(old.valid());
   // update 38 appended the birthday: a 28-byte save from before still loads, birthday unknown
-  CHECK(sizeof(PersistentState) == 36);
+  CHECK(sizeof(PersistentState) == 44);  // update 54: + hurt, scar
   CHECK(PersistentState::kSizeUpdate28 == 28);
   PersistentState before;
   before.affection = 0.7f;

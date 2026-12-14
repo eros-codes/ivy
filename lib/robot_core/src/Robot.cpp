@@ -360,12 +360,34 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
   }
   ui_.update(now);  // the clock / dice / coin go away by themselves
 
+  // Update 55.1: when a touch starts (a hand on the head or the back).
+  const bool touchedNow = head_ || back_;
+  if (touchedNow && !wasTouched_) touchStartAt_ = now | 1u;
+  wasTouched_ = touchedNow;
+
   // Events posted by detectors.
   while (qCount_ > 0) {
     const Event e = queue_[qHead_];
     qHead_ = (qHead_ + 1) % kQueue;
     --qCount_;
+    if (e.type == EventType::LightHit) {  // update 55.1: wait - maybe it's a hand landing
+      if (!hitPending_ || e.intensity > pendingHit_.intensity) pendingHit_ = e;
+      if (pendingHit_.t == 0) pendingHit_.t = now;
+      hitPending_ = true;
+      continue;
+    }
     dispatch(e);
+  }
+  if (hitPending_) {
+    const uint32_t hitT = pendingHit_.t;
+    const bool handLanding = touchedNow || (touchStartAt_ != 0 && static_cast<int32_t>(touchStartAt_ - (hitT - cfg::kHitTouchBeforeMs)) >= 0);
+    if (handLanding) {
+      hitPending_ = false;
+      log("a light jolt with a touch: the hand, not a hit");
+    } else if (static_cast<int32_t>(now - (hitT + cfg::kHitTouchAfterMs)) >= 0) {
+      hitPending_ = false;
+      dispatch(pendingHit_);
+    }
   }
 
   const Activity before = behavior_.activity();
@@ -403,6 +425,12 @@ void Robot::tick(uint32_t now, uint32_t secondsOfDay) {
     }
   }
   hapticDuty_ = haptic_.update(now);
+  // Update 54.1: the vibration motor shakes the microphone too - while it runs (and a moment
+  // after) the microphone is "its own sound": no claps, no music, and the automatic gain learns nothing.
+  if (haptic_.active()) {
+    const uint32_t until = now + cfg::kMicMuteTailMs;
+    if (static_cast<int32_t>(until - micMuteUntil_) > 0) micMuteUntil_ = until;
+  }
 }
 
 void Robot::render(uint32_t now) {

@@ -101,6 +101,7 @@ class VisionPipeline {
   bool present() const { return present_; }
   const uint8_t* changedMask() const { return mask_; }  // 40x30, 1 = moving thing
   const FaceMimic& mimic() const { return mimic_; }
+  FaceMimic& mimic() { return mimic_; }  // 53.2: to give it the usual face remembered in the flash
   const Peekaboo& peekaboo() const { return peek_; }
 
   // Image position → where the eyes look (mirrored: the camera faces the user).

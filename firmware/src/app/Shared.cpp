@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 
+#include <cmath>
 #include <cstring>
 
 #include "app/Console.h"
@@ -57,19 +58,36 @@ void loadFaceOn() {
   p.end();
 }
 
-// Update 52.4: GREET=1/0, LEAVE=1/0 (namespace "greet"); nothing saved = both on.
+// Update 52.4: GREET=1/0 (namespace "greet"); nothing saved = on. (LEAVE= went in 53.2.)
 void loadCamGreet() {
   Preferences p;
   if (!p.begin("greet", true)) return;
   gGreetOn = p.getBool("hello", true);
-  gLeaveOn = p.getBool("leave", true);
+  gLiftOn = p.getBool("lift", true);  // update 55
   p.end();
+}
+
+void loadSmileUsual() {
+  Preferences p;
+  if (!p.begin("mimic", true)) return;
+  gSmileUsual = p.getFloat("smile", 0.0f);
+  p.end();
+}
+
+void saveSmileUsualIfChanged() {
+  const float v = gSmileUsualNow.load(), was = gSmileUsual.load();
+  if (v <= 0.0f || (was > 0.0f && std::fabs(v - was) <= 0.03f * was)) return;
+  Preferences p;
+  if (!p.begin("mimic", false)) return;
+  p.putFloat("smile", v);
+  p.end();
+  gSmileUsual = v;
 }
 
 bool saveCamGreet() {
   Preferences p;
   if (!p.begin("greet", false)) return false;
-  const bool ok = p.putBool("hello", gGreetOn.load()) > 0 && p.putBool("leave", gLeaveOn.load()) > 0;
+  const bool ok = p.putBool("hello", gGreetOn.load()) > 0 && p.putBool("lift", gLiftOn.load()) > 0;
   p.end();
   return ok;
 }
@@ -147,9 +165,15 @@ std::atomic<uint32_t> gFaceTries{0};
 std::atomic<uint32_t> gFaceHits{0};
 std::atomic<bool> gFaceOn{fw::kFaceDetection};
 std::atomic<bool> gGreetOn{true};
-std::atomic<bool> gLeaveOn{true};
+std::atomic<bool> gLiftOn{true};
 std::atomic<bool> gStartupDone{false};
 std::atomic<int> gFaceMinKb{fw::kFaceMinInternalKb};
+std::atomic<bool> gFaceBootLoad{false};
+std::atomic<uint8_t> gEmo[7] = {};
+std::atomic<uint8_t> gEmoScar{0};
+std::atomic<bool> gFaceBootDone{false};
+std::atomic<float> gSmileUsual{0.0f};
+std::atomic<float> gSmileUsualNow{0.0f};
 std::atomic<int> gFaceLoad{static_cast<int>(FaceLoad::NotLoaded)};
 std::atomic<int> gFaceLoadInternalKb{0};
 std::atomic<int> gFaceLoadPsramKb{0};

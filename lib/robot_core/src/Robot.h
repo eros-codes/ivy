@@ -173,6 +173,11 @@ class Robot {
   int soundCount_ = 0;
 
   bool head_ = false, back_ = false;
+  // update 55.1: a light hit waits a moment - a touch starting with it = a hand landing, not a hit
+  bool wasTouched_ = false;
+  uint32_t touchStartAt_ = 0;
+  bool hitPending_ = false;
+  Event pendingHit_{};
   float lightLevel_ = 0.5f;
   bool lightAvail_ = false;
   bool clockKnown_ = true;

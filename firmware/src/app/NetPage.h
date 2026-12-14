@@ -30,9 +30,16 @@ summary{cursor:pointer;padding:8px 0;font-weight:600}details p{color:var(--dim);
 details input{width:100%;direction:ltr;text-align:left;margin:4px 0}
 #bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}#bar i{display:block;height:100%;width:0;background:var(--acc)}
 #msg{font-size:13px;margin:6px 0 10px;min-height:1em}
+#emo{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px;
+ display:grid;grid-template-columns:auto 1fr 2.4em;gap:4px 10px;align-items:center;font-size:13px}
+#emo .b{height:9px;background:var(--line);border-radius:5px;overflow:hidden;position:relative;direction:ltr}
+#emo .b i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;transition:width .6s}
+#emo .b s{position:absolute;left:0;top:0;bottom:0;background:rgba(0,0,0,.45);border-right:1px solid #000}
+#emo .n{color:var(--dim);direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 </style></head><body>
 <header><span id="dot"></span><b>Ivy</b><span id="st">…</span><a href="/cam" style="color:var(--acc);text-decoration:none;flex:none">دوربین</a></header>
 <main>
+<div id="emo"></div>
 <pre id="log"></pre>
 <div class="row"><input id="cmd" placeholder="STATUS" autocapitalize="none" autocomplete="off" spellcheck="false"><button id="send">بفرست</button></div>
 <div class="row chips" id="chips"></div>
@@ -48,7 +55,14 @@ details input{width:100%;direction:ltr;text-align:left;margin:4px 0}
 </main>
 <script>
 const $=s=>document.querySelector(s),log=$('#log');let next=0,auto=true,busy=false,hist=[],hi=0,text='';
-const chips=['STATUS','VOICE','I2C','CAL=1','CAL=0','MEM','SOUNDS','SONG','WIFI','HELP','RESTART'];
+const chips=['STATUS','EMO','VOICE','I2C','CAL=1','CAL=0','MEM','SOUNDS','SONG','WIFI','HELP','RESTART'];
+// update 54: the feelings (the order of the robot's "emo" list)
+const EMO=[['شادی','#ffd166'],['علاقه','#ff8fb1'],['دلخوری','#ff7b7b'],['ناراحتی','#7cc4ff'],['تنهایی','#a99cff'],['ترس','#c9d1d9'],['هیجان','#6fd39a']];
+for(const [n,c] of EMO){const l=document.createElement('span');l.textContent=n;const b=document.createElement('div');b.className='b';
+ b.innerHTML='<i style="background:'+c+';width:0"></i>';const v=document.createElement('span');v.className='n';v.textContent='–';$('#emo').append(l,b,v)}
+function emo(a,scar){const bs=$('#emo').querySelectorAll('.b'),ns=$('#emo').querySelectorAll('.n');
+ a.forEach((x,i)=>{bs[i].firstChild.style.width=x+'%';ns[i].textContent=x});
+ const h=bs[2];let s=h.querySelector('s');if(scar>0){if(!s){s=document.createElement('s');h.append(s)}s.style.width=scar+'%';s.title='scar'}else if(s)s.remove()}
 for(const c of chips){const b=document.createElement('button');b.textContent=c;b.onclick=()=>send(c);$('#chips').append(b)}
 function add(t){if(!t)return;text+=t;if(text.length>1000000)text=text.slice(-800000);
  log.append(document.createTextNode(t));while(log.childNodes.length>1500)log.removeChild(log.firstChild);
@@ -58,7 +72,7 @@ async function poll(){if(busy||document.hidden)return;busy=true;
  catch(e){dot(false)}busy=false}
 function dot(ok){$('#dot').style.background=ok?'var(--ok)':'var(--bad)'}
 async function status(){try{const j=await (await fetch('/status',{cache:'no-store'})).json();
- $('#st').textContent=j.net+'  '+j.ip+'  '+j.rssi+' dBm  RAM '+j.ram+' KB  up '+j.up}catch(e){$('#st').textContent='offline'}}
+ $('#st').textContent=j.net+'  '+j.ip+'  '+j.rssi+' dBm  RAM '+j.ram+' KB  up '+j.up;if(j.emo)emo(j.emo,j.scar||0)}catch(e){$('#st').textContent='offline'}}
 async function send(c){c=c.trim();if(!c)return;if(hist[hist.length-1]!==c)hist.push(c);hi=hist.length;
  if(c.toUpperCase()==='RESTART'&&!confirm('Restart the robot?'))return;
  await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'c='+encodeURIComponent(c)});setTimeout(poll,150)}
@@ -80,7 +94,7 @@ $('#wsave').onclick=async()=>{const s=$('#ss').value.trim();if(!s)return;
  const r=await fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
   body:'s='+encodeURIComponent(s)+'&p='+encodeURIComponent($('#pw').value)});alert(await r.text())};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();status()}});
-poll();status();setInterval(poll,600);setInterval(status,5000);
+poll();status();setInterval(poll,600);setInterval(status,2000);
 </script></body></html>)HTML";
 
 // Update 48: the camera view - what the robot sees (the grey picture it works with, 160x120),

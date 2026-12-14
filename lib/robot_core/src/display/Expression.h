@@ -28,6 +28,7 @@ enum class Expression : uint8_t {
   Focused,  // busy with its own thing (coding, reading...)
   Grumpy,   // still a little cross (calming down after being woken badly)
   Cool,     // update 44: the song — relaxed eyes (under the sunglasses) and a smirk
+  Hurt,     // update 54: disappointed ("I didn't expect that from you") — heavy lids, eyes down, flat mouth
   Count
 };
 

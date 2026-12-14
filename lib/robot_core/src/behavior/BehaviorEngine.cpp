@@ -34,6 +34,7 @@ const char* soloName(Solo s) {
 void BehaviorEngine::begin(uint32_t now, uint32_t seed) {
   rng_.setSeed(seed);
   mood_.reset(cfg::kEnergyInitial);
+  emo_.reset();  // update 54 (the grudge and its scar come back with importState)
   state_ = Activity::Idle;
   stateEnter_ = now;
   begunAt_ = now;
@@ -204,7 +205,8 @@ void BehaviorEngine::lookAtPerson(const Event& e, uint32_t now) {
 bool BehaviorEngine::busy() const { return solo_ != Solo::None || routine_ != Routine::None; }
 
 bool BehaviorEngine::wantsSorry(uint32_t now) const {
-  return (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) || wake_ == WakeMood::Upset || mood_.valence < -0.2f;
+  (void)now;
+  return emo_.hurtShows() || wake_ == WakeMood::Upset || mood_.valence < -0.2f;
 }
 
 bool BehaviorEngine::busyGlance(uint32_t now) {
@@ -240,8 +242,7 @@ void BehaviorEngine::victoryCheer(const BehaviorContext& ctx) {
   const uint32_t now = ctx.now;
   changeAffection(cfg::kAffectionBirthday);
   mood_.add(0.8f, 0.4f, 0.0f, energyCap());
-  hurtAt_ = 0;  // a win makes it forget
-  hurtCount_ = 0;
+  emo_.forgiveAll();  // a win makes it forget (update 54: all but the scar)
   if (wake_ == WakeMood::Upset) wake_ = WakeMood::None;
   anger_ = 0.0f;
   lastInteraction_ = now;
@@ -272,6 +273,8 @@ PersistentState BehaviorEngine::exportState() const {
   s.greetedToday = greetedToday_ ? 1 : 0;
   s.bathDay = bathDay_;
   s.calendarDay = calendarDay_;
+  s.hurt = emo_.level(Emotion::Hurt);  // update 54
+  s.scar = emo_.scar();
   return s;
 }
 
@@ -285,6 +288,7 @@ void BehaviorEngine::importState(const PersistentState& s) {
   greetedToday_ = s.greetedToday != 0;
   bathDay_ = s.bathDay;
   calendarDay_ = s.calendarDay;
+  emo_.restore(s.hurt, s.scar);  // update 54
   dirty_ = false;
 }
 
@@ -305,6 +309,7 @@ bool BehaviorEngine::handleHandling(const Event& e, const BehaviorContext& ctx) 
   switch (e.type) {
     case EventType::Tossed:
     case EventType::Dropped:
+      lifted_ = false;  // (update 55) in the air now
       if (state_ == Activity::Sleep) wakeFromSleep(ctx, true, false);  // a rude awakening (the flight face first)
       else if (sleepy) enter(Activity::Idle, now);  // nobody sleeps through being thrown
       else if (state_ == Activity::Idle) enter(Activity::Engaged, now);
@@ -366,6 +371,23 @@ bool BehaviorEngine::handleHandling(const Event& e, const BehaviorContext& ctx) 
       enter(Activity::DrowsySleep, now);
       voiceSleep_ = true;
       drowsyDeadline_ = now + cfg::kBackNapDrowsyMs;
+      return true;
+
+    // Update 55: picked up by hand - "0o0!"; held - curious; set down - a little relieved.
+    case EventType::PickedUp:
+      lifted_ = true;
+      if (!liftOn_) return true;
+      if (state_ == Activity::Sleep || sleepy) return true;  // asleep: a gentle lift doesn't wake it
+      if (state_ == Activity::Idle) enter(Activity::Engaged, now);
+      emo_.thrilled(0.25f);
+      if (emo_.hurtShows()) emo_.petted(now, 0.3f);  // hurt: being picked up is a little like a petting
+      react(ReactionKind::Startled, Expression::Surprised, cfg::kDurPickedUp, SoundId::Huh, HapticId::None, ctx, 0.5f);
+      return true;
+    case EventType::PutDown:
+      lifted_ = false;
+      if (!liftOn_ || state_ == Activity::Sleep || sleepy) return true;
+      if (!emo_.hurtShows())
+        react(ReactionKind::Relief, Expression::Content, cfg::kDurHappy, SoundId::Purr, HapticId::None, ctx, 0.35f);
       return true;
 
     case EventType::StoodUp:
@@ -691,6 +713,7 @@ void BehaviorEngine::updatePetting(const BehaviorContext& ctx, float dtMs) {
     }
     petAccumMs_ += dtMs > 200.0f ? 200.0f : dtMs;
     petLastTouch_ = now;
+    emo_.petted(now, 0.0f);  // update 54: "petted first" (a sorry while petting counts)
     lastInteraction_ = now;
     lastStimulus_ = now;
     if (petAccumMs_ >= cfg::kBlushMs) awardReached_ = true;
@@ -704,6 +727,7 @@ void BehaviorEngine::updatePetting(const BehaviorContext& ctx, float dtMs) {
     if (awake && petAccumMs_ >= cfg::kPetShowMs) {
       if (awardReached_) queueSound(SoundId::Purr, volumeFor(ctx) * 0.6f);
       changeAffection(awardReached_ ? cfg::kAffectionPet : cfg::kAffectionPetShort);
+      emo_.petted(now, awardReached_ ? 1.0f : 0.4f);  // update 54
       ++totalPets_;
       dirty_ = true;
     }
@@ -724,6 +748,19 @@ void BehaviorEngine::applyMood(const Event& e, float hab, float sens) {
     case EventType::StrongShake: mood_.add(-0.1f * sens, 0.4f, 0.0f, cap); break;
     case EventType::LightHit: mood_.add(-0.15f * sens, 0.3f, 0.0f, cap); break;
     case EventType::StrongHit: mood_.add(-0.35f * sens, 0.5f, 0.0f, cap); break;
+    default: break;
+  }
+  // Update 54: the same things, felt.
+  switch (e.type) {
+    case EventType::LightHit: emo_.hit(e.t, 0.4f * sens); break;
+    case EventType::StrongHit: emo_.hit(e.t, 1.0f); break;
+    case EventType::StrongShake: emo_.frightened(0.5f); break;
+    case EventType::Dropped: emo_.frightened(0.8f); break;
+    case EventType::LoudSound: emo_.frightened(0.25f * hab); break;
+    case EventType::PersonAppeared: emo_.thrilled(0.3f); break;
+    case EventType::MusicStarted: emo_.thrilled(0.4f); break;
+    case EventType::Tossed: emo_.thrilled(0.3f); break;
+    case EventType::Tickle: emo_.thrilled(0.2f); break;
     default: break;
   }
 }
@@ -800,6 +837,7 @@ void BehaviorEngine::handle(const Event& e, const BehaviorContext& ctx) {
   // it did, although the asked one is meant to go on through music).
   if (t == EventType::MusicStarted && solo_ != Solo::None && !soloAsked_) endSolo(now);
   if (isStimulus(t)) lastStimulus_ = now;
+  const bool wasHappy = emo_.level(Emotion::Joy) >= cfg::kEmoJoyShow;  // update 54: a hit out of the blue
   applyMood(e, hab, sens);
 
   // ---- memory: who cares about me, and how much
@@ -936,7 +974,7 @@ void BehaviorEngine::handle(const Event& e, const BehaviorContext& ctx) {
       if (wake_ == WakeMood::Upset && (t == EventType::Tap || t == EventType::Pet || t == EventType::Tickle ||
                                        t == EventType::TouchMicro))
         break;
-      handleAwake(e, ctx, wasIdle, hab, recentTaps);
+      handleAwake(e, ctx, wasIdle, hab, recentTaps, wasHappy);
       break;
     }
     case Activity::Sleep: handleSleep(e, ctx); break;
@@ -965,7 +1003,7 @@ void BehaviorEngine::handle(const Event& e, const BehaviorContext& ctx) {
 }
 
 void BehaviorEngine::handleAwake(const Event& e, const BehaviorContext& ctx, bool wasIdle, float hab,
-                                 int recentTaps) {
+                                 int recentTaps, bool wasHappy) {
   const uint32_t now = ctx.now;
   if (routine_ != Routine::None && (e.type == EventType::StrongShake || e.type == EventType::LightHit ||
                                     e.type == EventType::StrongHit)) {
@@ -1063,18 +1101,26 @@ void BehaviorEngine::handleAwake(const Event& e, const BehaviorContext& ctx, boo
       break;
 
     case EventType::LightHit:
-      if (rng_.chance(0.5f))
+      // Update 54: hit while it was happy - "why?!" (sad); already hurt - disappointed.
+      if (wasHappy)
+        react(ReactionKind::LightHit, Expression::Sad, cfg::kDurSad, SoundId::Sad, HapticId::None, ctx);
+      else if (emo_.hurtShows())
+        react(ReactionKind::LightHit, Expression::Hurt, cfg::kDurSad, SoundId::Hmph, HapticId::None, ctx, 0.6f);
+      else if (rng_.chance(0.5f))
         react(ReactionKind::LightHit, Expression::Sad, cfg::kDurSad, SoundId::Sad, HapticId::None, ctx);
       else
         react(ReactionKind::LightHit, Expression::Surprised, cfg::kDurSurprised, SoundId::Surprise, HapticId::None, ctx);
       break;
 
     case EventType::StrongHit:
-      react(ReactionKind::StrongHit, Expression::Angry, cfg::kDurAngry, SoundId::Angry, HapticId::DoubleBuzz, ctx);
+      // Update 54: never combative - a hard knock frightens and hurts it (it was angry before).
+      if (wasHappy)
+        react(ReactionKind::StrongHit, Expression::Sad, cfg::kDurSad + 1000, SoundId::Sad, HapticId::DoubleBuzz, ctx);
+      else
+        react(ReactionKind::StrongHit, Expression::Scared, cfg::kDurSad, SoundId::Surprise, HapticId::DoubleBuzz, ctx);
       break;
 
     case EventType::PersonAppeared:
-      arrivedAt_ = now ? now : 1;  // (update 52.4: for "a little sad when they go")
       if (reactions_.active() && reactions_.current().kind == ReactionKind::Lonely) reactions_.clear();
       if (busy()) {  // busy: a quick glance, then back to work
         rememberPerson(e, now);
@@ -1110,19 +1156,8 @@ void BehaviorEngine::handleAwake(const Event& e, const BehaviorContext& ctx, boo
             rng_.range(cfg::kDurCuriousMin, cfg::kDurCuriousMax), SoundId::None, HapticId::None, ctx);
       break;
 
-    case EventType::PersonLeft: {
-      // Update 52.4: someone who stayed a while walks out of the picture: the eyes follow them
-      // out, a little sad. Not when they're just gone for long (no one saw them go), not while it's
-      // busy, not for someone who only passed by, and once a minute at most.
-      const bool stayed = arrivedAt_ != 0 && now - arrivedAt_ >= cfg::kLeaveSadMinStayMs;
-      arrivedAt_ = 0;
-      if (!leaveSad_ || e.intensity < 0.5f || busy() || !stayed) break;
-      if (lastLeaveSadAt_ != 0 && now - lastLeaveSadAt_ < cfg::kLeaveSadGapMs) break;
-      lookAt(e.dirX, e.dirY, now, cfg::kDurLeaveSad);
-      if (react(ReactionKind::PersonSeen, Expression::Sad, cfg::kDurLeaveSad, SoundId::None, HapticId::None, ctx))
-        lastLeaveSadAt_ = now ? now : 1;
+    case EventType::PersonLeft:  // (update 52.4 looked after them a little sad; taken out in 53.2)
       break;
-    }
 
 
     case EventType::PersonMoved: {
@@ -1236,6 +1271,7 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
         lastSootheAt_ = now ? now : 1;
       }
       changeAffection(cfg::kAffectionVoiceLove);
+      emo_.loved();  // update 54 (hurt: it takes it, but the joy waits for a sorry)
       mood_.add(0.3f, 0.1f, 0.0f, energyCap());
       blushUntil_ = now + cfg::kDurVoiceLove;
       lastHeartAt_ = now ? now : 1;
@@ -1304,18 +1340,17 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
     case VoiceCommand::Insult: {
       // Hurt, never cross: the closer you are, the more it hurts ("I didn't expect that from
       // you"). Insulted again while still hurt: it sulks.
-      const bool stillHurt = hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs;
-      hurtCount_ = stillHurt ? hurtCount_ + 1 : 1;
-      hurtAt_ = now ? now : 1;
+      // Update 54: the emotion engine keeps the grudge (deeper the closer you are; it fades slowly).
+      emo_.insulted(now);
       changeAffection(-cfg::kAffectionInsult);
       mood_.add(-0.35f, -0.1f, 0.0f, energyCap());
       dropCurrentTask(now);
       danceUntil_ = 0;
       blushUntil_ = 0;
-      if (hurtCount_ >= 2)
+      if (emo_.sulking())  // hurt again and again: it sulks
         react(ReactionKind::Voice, Expression::Grumpy, cfg::kDurSulk, SoundId::Hmph, HapticId::None, ctx, 0.6f);
-      else if (affection_ >= cfg::kGreetingAffection * 0.5f)
-        react(ReactionKind::Voice, Expression::Sad, cfg::kDurSad + 1500, SoundId::Sad, HapticId::None, ctx, 0.6f);
+      else if (affection_ >= cfg::kGreetingAffection * 0.5f)  // "I didn't expect that from you"
+        react(ReactionKind::Voice, Expression::Hurt, cfg::kDurSad + 1500, SoundId::Sad, HapticId::None, ctx, 0.6f);
       else
         react(ReactionKind::Voice, Expression::Sad, cfg::kDurSad, SoundId::Sad, HapticId::None, ctx, 0.6f);
       break;
@@ -1332,21 +1367,25 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
         anger_ -= 0.5f;
         lastSootheAt_ = now ? now : 1;
       }
-      if (hurtCount_ >= 2) {  // hurt twice: one sorry only softens it
-        --hurtCount_;
-        hurtAt_ = now ? now : 1;
-        mood_.add(0.15f, 0.0f, 0.0f, energyCap());
-        react(ReactionKind::Voice, Expression::Calm, cfg::kDurSad, SoundId::Hmph, HapticId::None, ctx, 0.35f);
-        break;
+      // Update 54: graded - a small grudge ends with one sorry; a real one takes a few (or petting
+      // first); a sulk barely moves for a sorry alone. (Not hurt, only cross or low: comforted.)
+      switch (emo_.apologized(now)) {
+        case Emotions::Sorry::Softened:
+          mood_.add(0.15f, 0.0f, 0.0f, energyCap());
+          react(ReactionKind::Voice, emo_.sulking() ? Expression::Grumpy : Expression::Hurt, cfg::kDurSad, SoundId::Hmph,
+                HapticId::None, ctx, 0.35f);
+          break;
+        case Emotions::Sorry::Forgiven:
+        case Emotions::Sorry::NothingToForgive:
+          mood_.add(0.3f, 0.05f, 0.0f, energyCap());
+          react(ReactionKind::Voice, Expression::Content, cfg::kDurHappy + 500, SoundId::Purr, HapticId::PurrSoft, ctx, 0.7f);
+          break;
       }
-      hurtAt_ = 0;
-      hurtCount_ = 0;
-      mood_.add(0.3f, 0.05f, 0.0f, energyCap());
-      react(ReactionKind::Voice, Expression::Content, cfg::kDurHappy + 500, SoundId::Purr, HapticId::PurrSoft, ctx, 0.7f);
       break;
     }
     case VoiceCommand::Praise:
-      if (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) {  // still hurt: a small, unsure smile
+      emo_.praised();
+      if (emo_.hurtShows()) {  // still hurt: a small, unsure smile
         react(ReactionKind::Voice, Expression::Calm, cfg::kDurHappy, SoundId::None, HapticId::None, ctx);
         break;
       }
@@ -1357,19 +1396,20 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
       hopAt_ = now ? now : 1;
       break;
     case VoiceCommand::Kiss:
-      if (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) {  // still hurt: turns it down
+      if (emo_.hurtShows()) {  // still hurt: turns it down
         react(ReactionKind::Voice, Expression::Grumpy, cfg::kNapGrumbleMs, SoundId::Hmph, HapticId::None, ctx, 0.5f);
         break;
       }
       changeAffection(cfg::kAffectionVoiceLove);
+      emo_.loved();
       mood_.add(0.2f, 0.05f, 0.0f, energyCap());
       blushUntil_ = now + cfg::kDurVoiceLove;
       lastHeartAt_ = now ? now : 1;
       react(ReactionKind::Voice, Expression::Content, cfg::kDurVoiceLove, SoundId::Kiss, HapticId::Tick, ctx, 0.8f);
       break;
     case VoiceCommand::AskLove:
-      if (hurtAt_ != 0 && now - hurtAt_ < cfg::kHurtMemoryMs) {
-        react(ReactionKind::Voice, Expression::Sad, cfg::kDurSad, SoundId::Sad, HapticId::None, ctx, 0.5f);
+      if (emo_.hurtShows()) {
+        react(ReactionKind::Voice, Expression::Hurt, cfg::kDurSad, SoundId::Sad, HapticId::None, ctx, 0.5f);
       } else if (affection_ >= cfg::kGreetingAffection) {  // of course!
         blushUntil_ = now + cfg::kDurVoiceLove;
         lastHeartAt_ = now ? now : 1;
@@ -1384,6 +1424,7 @@ void BehaviorEngine::handleVoice(const Event& e, const BehaviorContext& ctx) {
       react(ReactionKind::Voice, Expression::Sad, cfg::kDurHappy, SoundId::Sad, HapticId::None, ctx, 0.4f);
       break;
     case VoiceCommand::Thanks:
+      emo_.praised();
       mood_.add(0.1f, 0.0f, 0.0f, energyCap());
       react(ReactionKind::Voice, Expression::Happy, cfg::kDurHappy, SoundId::Happy, HapticId::None, ctx, 0.6f);
       break;
@@ -1562,8 +1603,18 @@ void BehaviorEngine::update(const BehaviorContext& ctx) {
   const float dt = static_cast<float>(now - lastUpdate_);
   lastUpdate_ = now;
   const bool personRecentlySeen = havePerson_ && now - lastPersonAt_ < cfg::kLonelyPresenceGraceMs;
+  // Update 54: the feelings first (they move the mood's baseline).
+  {
+    const bool awakeNow = state_ == Activity::Idle || state_ == Activity::Engaged;
+    emo_.update(dt, now, affection_, now - lastPositiveAt_, awakeNow, night(ctx), personRecentlySeen);
+    const float h = emo_.level(Emotion::Hurt);  // the grudge is kept across restarts: save when it moved
+    if (h > hurtSaved_ + 0.05f || h < hurtSaved_ - 0.05f) {
+      hurtSaved_ = h;
+      dirty_ = true;
+    }
+  }
   mood_.setValenceBase(cfg::kValenceBaseMin + cfg::kValenceBaseSpan * affection_ +
-                       ((lonely_ && !personRecentlySeen) ? cfg::kLonelyBaselineOffset : 0.0f));
+                       ((lonely_ && !personRecentlySeen) ? cfg::kLonelyBaselineOffset : 0.0f) + emo_.valenceBias());
   // A nap refreshes faster than a night (otherwise a tired afternoon is a nap every hour).
   const bool napping = state_ == Activity::Sleep && !sleepKindPending_ && sleepKind_ != SleepKind::Night;
   mood_.update(dt, state_ == Activity::Sleep, energyCap(), napping ? cfg::kNapRestoreMul : 1.0f);
@@ -1724,11 +1775,27 @@ FaceDirective BehaviorEngine::face(uint32_t now) const {
       // the smile is a reward (afterglow of a long petting), not a permanent state.
       const Expression m = mood_.expression();
       base = (m == Expression::Angry || m == Expression::Sad || m == Expression::Sleepy) ? m : Expression::Neutral;
+      if (base == Expression::Angry) base = Expression::Hurt;  // update 54: hurt, never cross on its own
       if (affection_ >= cfg::kAffectionContentFaceThreshold &&
           (m == Expression::Happy || m == Expression::Excited))
         base = Expression::Content;  // positive mood becomes a subtle smile at high affection
+      // Update 54: the strongest feeling shows on the resting face.
+      switch (emo_.dominant()) {
+        case Emotion::Fear: base = Expression::Scared; break;
+        case Emotion::Sadness:
+        case Emotion::Loneliness: base = Expression::Sad; break;
+        case Emotion::Joy:
+          if (base == Expression::Neutral) base = Expression::Content;
+          break;
+        default: break;
+      }
       // After a long petting the happy face just stays a little longer.
       if (static_cast<int32_t>(afterglowUntil_ - now) > 0 && anyAfterglow_) base = Expression::Content;
+      // Update 55: held in a hand - curious about it.
+      if (lifted_ && liftOn_ && base == Expression::Neutral) base = Expression::Curious;
+      // ...but a grudge doesn't go away with a petting: disappointed, or sulking (update 54).
+      if (emo_.sulking()) base = Expression::Grumpy;
+      else if (emo_.hurtShows()) base = Expression::Hurt;
       // Busy with its own thing: normal eyes, now and then a very short mimic.
       if (solo_ != Solo::None && static_cast<int32_t>(soloMimicUntil_ - now) > 0) base = soloMimic_;
       // Drawing: showing the finished picture proudly.

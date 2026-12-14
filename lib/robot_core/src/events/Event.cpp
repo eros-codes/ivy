@@ -42,6 +42,8 @@ const char* eventName(EventType t) {
     case EventType::LaidOnBack: return "LaidOnBack";
     case EventType::StoodUp: return "StoodUp";
     case EventType::PersonTrack: return "PersonTrack";
+    case EventType::PickedUp: return "PickedUp";
+    case EventType::PutDown: return "PutDown";
     default: return "?";
   }
 }
